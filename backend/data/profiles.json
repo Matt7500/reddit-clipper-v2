@@ -1,0 +1,26 @@
+{
+  "3fd1b594-13e5-49d3-b6ad-03c9bca98e9d": [
+    {
+      "id": "ba1cf129-0e81-4e99-ad67-8ecb92e1b480",
+      "user_id": "3fd1b594-13e5-49d3-b6ad-03c9bca98e9d",
+      "name": "snowthreads",
+      "image_url": "https://ybykvsrrnkvsrbczhggb.supabase.co/storage/v1/object/sign/profile-images/3fd1b594-13e5-49d3-b6ad-03c9bca98e9d/08a341a6-2605-4428-b99d-81a2aab3b902.png?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1cmwiOiJwcm9maWxlLWltYWdlcy8zZmQxYjU5NC0xM2U1LTQ5ZDMtYjZhZC0wM2M5YmNhOThlOWQvMDhhMzQxYTYtMjYwNS00NDI4LWI5OWQtODFhMmFhYjNiOTAyLnBuZyIsImlhdCI6MTc0NTQ2NjkwNCwiZXhwIjoxNzc3MDAyOTA0fQ.SnguvtK8RkYjbFZIFtjUL-wIyFWEFrPSkrdNZ-oazq0",
+      "font_url": "/fonts/Mont-HeavyDEMO.ttf",
+      "voice_id": "oqgGx3YUNjGv0QTT5Um7",
+      "created_at": "2025-04-24T03:55:30.391+00:00",
+      "updated_at": "2025-11-26T04:12:41.856Z",
+      "style": "single",
+      "has_background_music": true,
+      "font": "Mont",
+      "target_duration": 150,
+      "subtitle_size": 120,
+      "stroke_size": 30,
+      "background_video_type": "satisfying",
+      "pitch_up": true,
+      "nickname": "snowthreads",
+      "hook_animation_type": "fall",
+      "background_music_volume": 0.08,
+      "audio_speed": null
+    }
+  ]
+}

@@ -11,6 +11,9 @@ interface UserSettings {
   openrouterModel?: string;
   hookSystemPrompt?: string;
   scriptSystemPrompt?: string;
+  audioSpeedPitch?: number; // Audio speed and pitch multiplier (0.8-1.5x)
+  defaultFont?: string;
+  customVideoPath?: string;
   [key: string]: any; // Allow for additional settings
 }
 
@@ -27,8 +30,8 @@ const UserSettingsContext = createContext<UserSettingsContextType>({
   settings: {},
   loading: true,
   error: null,
-  saveSettings: async () => {},
-  clearSettings: () => {},
+  saveSettings: async () => { },
+  clearSettings: () => { },
 });
 
 export const UserSettingsProvider = ({ children }: { children: React.ReactNode }) => {
@@ -89,7 +92,7 @@ export const UserSettingsProvider = ({ children }: { children: React.ReactNode }
     } catch (err) {
       console.error('Error saving settings:', err);
       setError(err instanceof Error ? err.message : 'Unknown error saving settings');
-      
+
       // On error, try to reload settings from cache
       try {
         const cachedSettings = await cacheService.getSettings<UserSettings>(user.id, { skipDatabase: true });
@@ -119,4 +122,4 @@ export const UserSettingsProvider = ({ children }: { children: React.ReactNode }
   );
 };
 
-export const useUserSettings = () => useContext(UserSettingsContext); 
+export const useUserSettings = () => useContext(UserSettingsContext);

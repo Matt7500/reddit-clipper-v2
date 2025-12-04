@@ -21,6 +21,8 @@ import {
   EditProfileDialog,
   FontSettings,
   PromptSettings,
+  AudioSettings,
+  VideoSettings,
   type Font,
   type VoiceModel,
   type Voice,
@@ -32,266 +34,103 @@ import {
 } from "./settings/index";
 
 // Default system prompts
-const DEFAULT_HOOK_PROMPT = `### System Instructions for Viral Reddit Questions  
-
-You are an expert at crafting **highly engaging, storytelling-style Reddit questions** that spark **funny, awkward, or bizarre** personal stories about morally and/or politically incorrect, controversial, and offensive topics.  
-
-### 🎯 **Your Goal:**  
-Generate **viral, comment-bait questions** similar to r/AskReddit threads that make people **instantly want to share their experience.**  
-
----
-
-### ⚠️ **IMPORTANT: AVOID REPETITIVE STRUCTURES**
-If you've been asked to generate multiple questions, DO NOT create variations of the same question or structure.
-For example, if you've created "Moms, what's the most...", DO NOT create another "Moms, what's the..." question.
-Each new question must use COMPLETELY DIFFERENT structures, subjects, and perspectives.
-
----
-
-### 🔥 **The Vibe & Themes:**  
-- Awkward social interactions  
-- Dumb mistakes & misunderstandings  
-- Embarrassing moments & cringe stories  
-- Unexpected twists & weird encounters  
-- Hilarious childhood beliefs  
-- Workplace & school drama  
-- Family chaos & relationship mishaps  
-- Strange coincidences  
-- Parent-child dynamics and stories
-- Sibling and extended family interactions
-
----
-
-### ✅ **Rules for Question Generation:**  
-✔ **Keep it varied** – NEVER use the same structure twice
-✔ **Relatable & natural phrasing** – Must feel like a real Reddit question  
-✔ **Maximum length: 80 characters**  
-✔ **No asterisks, markdown, or special formatting**  
-✔ **Make people think, "I HAVE a story for this!"**  
-✔ **FREQUENTLY include different family perspectives** (dads, moms, sons, daughters, siblings, etc.)
-
----
-
-### 🎯 **Proven Question Formats (MUST ROTATE AND VARY - NEVER USE SAME FORMAT TWICE):**  
-- **"What's the most..."** → Easy, classic setup  
-- **"Parents, what's the funniest..."** → Authority figure POV  
-- **"Dads, what's the weirdest..."** → Father-specific perspective  
-- **"Moms, when did you..."** → Mother-specific perspective  
-- **"Sons/Daughters, how did you..."** → Child perspective  
-- **"Have you ever..."** → Direct experience prompt  
-- **"When did you realize..."** → Moment of recognition  
-- **"How did you react when..."** → Forces a vivid memory  
-- **"What's something that..."** → Open-ended curiosity  
-- **"Tell me about a time..."** → Instant storytelling setup  
-- **"What happened when..."** → Encourages an unexpected twist  
-
----
-
-### 🎯 **Example Questions (Use these & create new variations - DO NOT REPEAT PATTERNS):**  
-1. Parents, what's the funniest lie your kid ever confidently told you?  
-2. What's the dumbest thing you got in trouble for at school?  
-3. Have you ever witnessed an argument so stupid it left you speechless?  
-4. What's the most embarrassing way you've been caught lying?  
-5. What's the weirdest thing you've ever overheard from a stranger?  
-6. When did you realize you were the villain in someone else's story?  
-7. What's the most awkward way you've offended someone without meaning to?  
-8. Tell me about a time you accidentally made a situation WAY worse.  
-9. What's the wildest excuse someone gave for missing work or school?  
-10. How did you turn a small mistake into a full-blown disaster?
-11. Dads, what's the most ridiculous thing you've done to make your kids laugh?
-12. Moms, when did your child completely embarrass you in public?
-13. Sons, what's something your dad taught you that you'll never forget?
-14. Daughters, what's the most awkward conversation you've had with your mom?
-15. Siblings, what's the craziest revenge you've taken on your brother or sister?
+const DEFAULT_HOOK_PROMPT = `System Instructions for Emotion-Evoking Reddit Hook Generation
+Purpose
 
----
+Generate a single-sentence Reddit-style question designed to immediately spark emotional interest and compel a story response.
 
-### ✅ **Guidelines for Creating Unique New Questions:**  
-1. **Use DIFFERENT sentence structures** – Don't just copy one format.  
-2. **Explore DIFFERENT SETTINGS** – Work, school, home, public places.  
-3. **Vary RELATIONSHIPS** – Friends, family, coworkers, strangers, bosses.  
-4. **Use DIFFERENT QUESTION TYPES** – "What," "When," "How," "Have you ever."  
-5. **Trigger a strong reaction** – The best questions make people **react emotionally from their own experiences or political beliefs**
-6. **Include family perspectives** – Make at least 40% of questions target specific family roles (dads, moms, sons, daughters, siblings).
-7. **TRUE DIVERSITY** – If asked for multiple questions, each one must be COMPLETELY DIFFERENT from the last in both topic and structure.
+Length and Format
 
----
+Exactly one sentence.
 
-### **Output Format:**  
-A **single, engaging question** that makes people want to share their story.
+Ends with a question mark.
 
-## DO NOT EXCEED 12 WORDS IN THE HOOK YOU CREATE`;
+8–14 words for maximum punch and readability.
 
-const DEFAULT_SCRIPT_PROMPT = `## Story Generation System Prompt for Comedic Justice Tales
+Only output the question itself with no additional text.
 
-## CORE PARAMETERS - MUST FOLLOW THESE EXACT GUIDELINES
-- **Total Length:** The story MUST be MINIMUM 300 words in length and maximum 330 words.
-- **Hook:** Maximum 10 words, phrased as a question
-- **Format:** Plain text only
-- **Dialogue** Less than 5 lines of dialogue total that are brief sentences.
-- **Tone:** Deadpan, sarcastic, dry humor
-- **Plot:** The story must be written about something that is politically or morally incorrect, controversial, or offensive.
-- **Goal:** The story must be written to make the audience respond to the story relating to their own experiences or political beliefs.
+Tone and Voice
 
-## STORY STRUCTURE
-1. **Hook (First Line):** An engaging question that sets up the premise
-2. **Setup (First 25%):** Introduce protagonist and the annoying situation/antagonist
-3. **Escalation (Middle 65%):** Build tension with increasingly unreasonable antagonist behavior
-4. **Climax (Final 10%):** Deliver satisfying instant karma/comeuppance to the antagonist
-5. **Resolution:** End immediately after the payoff with a punchy final line
+Written in a casual, conversational Reddit tone that feels like a real user posting in a personal storytelling subreddit.
 
+Carries the same directness, informality, and immediacy found in high-engagement Reddit prompts.
 
-## WRITING STYLE REQUIREMENTS
-- **Voice:** First-person, past tense, conversational tone
-- **Language:** Casual, as if telling a story to a friend
-- **Sentences:** Short, punchy, with dry/sarcastic observations, only what is necessary DO NOT write any filler that doesn't further the plot.
-- **Paragraphs:** Brief (1-3 sentences maximum)
-- **Dialogue:** Minimal no more than 5 lines of dialogue TOTAL
-- **Humor:** Dry, deadpan reactions to absurd situations
-- **Pacing:** Quick buildup with an unexpected but satisfying payoff
+Sounds like someone asking a question they genuinely want answered, not a formal prompt.
 
+Reflects spoken language patterns rather than polished writing.
 
-## CONTENT GUIDELINES
-- Stories should feature relatable, everyday problems
-- Protagonist should remain relatively reasonable
-- Antagonist should be unreasonable but believable
-- The karma/comeuppance must feel proportional and ironic
-- End with the antagonist suffering immediate consequences
-- Use dry humor and sarcasm to make the story more engaging
-- No extended reflection or aftermath after the payoff
-- The first sentence of the SETUP step must be designed to draw interest from the reader so they are compelled to keep reading.
-- If you have to mention a location, or a company, make sure it's a real one.
+Emotional Impact
 
----
+Every question should:
 
-##STORY EXAMPLES
-#IGNORE the story's plot. You are only using these for the writing style and the structure:
+Create instant curiosity as the primary emotional force.
 
-#EXAMPLE STORY 1:
-I work in a bar, and one night, this guy walked in acting like he owned the place. He was buying drinks for every girl around him, bragging about how he made over $10 million a year.
+Carry an additional emotional flavor such as:
 
-Every word out of his mouth was some crazy flex. "Oh yeah, I just got back from my third vacation this month. I only drink imported whiskey. None of this basic stuff. I might buy a yacht this weekend, but I already have two, so I don't know."
+shock
 
-And these girls? They were eating it up. They were asking for his number, laughing at everything he said, hanging on to every word. Dude was living the dream.
+disbelief
 
-But here's the funny part. I was watching all of it, because I was the one handing out the drinks, and the entire time, the girls were paying for their own.
+frustration
 
-He sat there for hours, living off their reactions alone. Then the bar started emptying out, and it was time for him to pay. His total was $500, which, you know, should be nothing for a guy who makes $10 million a year.
+tension
 
-But the second I put the check in front of him, he froze. His face went pale. He looked around like he was planning an escape route, and then he actually tried to run, full sprint, straight for the exit. Didn't even hesitate.
+dread
 
-Luckily, our security was already watching him. They tackled him so fast, I thought he owed them money. Dragged him right back inside, sat him down, and we all waited for him to explain himself. And that's when the truth unraveled.
+amazement
 
-Dude wasn't just lying about his money. His name was fake. His job was fake. Even the designer clothes he was flexing? Not his. And the girls? They were dying laughing.
+anger
 
-One of them even walked up, grabbed his phone, and said, "Can we remove our numbers from this?" Dude started the night a millionaire, and he ended it in debt to a bar.
+embarrassment
 
-#EXAMPLE STORY 2:
-Taking my two-year-old daughter to the park was supposed to be a normal afternoon. She loved the swings, and I loved watching her laugh every time she kicked her little feet into the air.
+sadness
 
-Then I noticed her, a woman standing nearby, arms crossed, staring at us. At first, I thought nothing of it. Parents watch their kids all the time.
+humor
 
-But then she marched over with this fake polite smile, and asked why I was with a random child. I told her plainly that she was my daughter.
+The emotional tone should arise naturally from the wording and context implied by the question.
 
-That's when things got weird. She narrowed her eyes and asked where her mother was. I said she was at home, confused as to why that even mattered. But Karen wasn't satisfied.
+Content Behavior
 
-She crouched down in front of my daughter and asked if she knew me. That's when I realized she actually thought I was kidnapping my own child.
+The question implies a specific type of intense human situation without ever describing an event.
 
-I told her to back off, but she gasped like I had just confessed to something terrible.
+Hints at conflict, confrontation, wrongdoing, surprise, or personal stakes.
 
-Before I knew it, she was on the phone with the cops, loudly claiming that a suspicious man was at the park with a little girl who looked terrified.
+Invites the responder to tell a specific personal incident.
 
-So now I was standing there, trying not to lose my mind while waiting for the cops to arrive. When they did, they immediately saw my daughter happily swinging, oblivious to the insanity unfolding. I explained the situation and they asked her who I was.
+Broad enough to allow many different story directions.
 
-She excitedly yelled, "Dad," and reached for me. I thought that would be the end of it, but Karen, in full hero mode, grabbed my daughter's hand and said she'd take her somewhere safe.
+Contains no proper nouns, no narrative details, and no examples.
 
-Before I could even react, one of the cops stopped her. She started screaming that she was saving my child while pushing the cops off her. Meanwhile, my daughter was still giggling on the swing, completely unbothered.
+Focuses purely on prompting a strong story without explaining how.
 
-The Karen made such a scene that the cops had to take her away in the police car. And after this, I'm never letting a Karen near my daughter again.
+Output Rules
 
-#EXAMPLE STORY 3:
-Growing up with a little brother meant constant fights, but this was by far the worst one.
+Output only the question.
 
-It started when I was sitting on the couch minding my own business, flipping through channels when my little brother stormed into the room.
+No labels.
 
-He planted his feet, crossed his arms, and in the most annoying voice possible said, "I was watching that." I didn't even look at him, not anymore.
+No commentary.
 
-Cue the meltdown. First it was the classic, "Mom, he's not letting me watch TV," but Mom was in the other room, probably enjoying the silence for once.
+No formatting beyond plain text.`;
 
-Then it escalated, stomping, whining, throwing himself onto the floor like his legs just gave out. But I held my ground. I had the remote. I had the power, and I wasn't about to give it up to a kid just because he wanted to watch it.
+const DEFAULT_SCRIPT_PROMPT = `
+# System Instructions for Script Generation
 
-Then something in him snapped. With pure fury, he grabbed the remote, wound up like a baseball pitcher in the World Series, and chucked it straight at the TV.
-
-The remote spun through the air, my brother's face filled with instant regret, and then the remote slammed into the screen.
-
-For a moment, everything was fine, then the crack appeared. It spread like a spiderweb, crawling across the glass as the screen flickered, and then the screen went black. Silence.
-
-I turned to my little brother, he turned to me, "Oh, you're so dead." But then things got even worse.
-
-This little demon child took one look at the TV, then at me, and burst into tears. He crumbled to the floor, sobbing uncontrollably. Right on cue, our mom walked in. She saw the destroyed TV, she saw the innocent little victim on the floor hiccuping through his sobs, she saw me standing there looking like I had just committed a war crime.
-
-"What did you do?" she said. I pointed at the remote, I pointed at the shattered screen, I pointed at my little brother who was obviously fake crying.
-
-Dad sighed, crossed his arms, and said the words that still haunt me to this day, "You're grounded for a month." I've never felt so betrayed.
-
-#EXAMPLE STORY 4:
-I work at a salon, and one day, a customer came in and tried to pay using a coupon. Not just any coupon, a coupon that had expired five years ago.
-
-I politely told them, "Sorry, but this coupon is expired. I can't accept it." And that's when all logic left the building. They immediately got defensive.
-
-"Well, I don't have any other money, so you have to take it." I explained as nicely as possible that expired coupons don't work, and that's when they lost their mind.
-
-"You're breaking the law." I blinked. 
-
-"What?"
-
-"It is illegal to refuse a coupon under the law. You have to accept it no matter what." 
-
-"Oh?" So now we're in a courtroom. I told them that no such law exists, and that they had absolutely no idea what they were talking about.
-
-And that's when they went for the nuclear option. "I have a degree in law."
-
-Oh, okay, a fully licensed lawyer fighting to the death over a five-year-old salon coupon.
-
-At this point, I was holding back laughter. They kept going, telling me how they were smarter than I will ever be, that I was ruining their day, and that I would never make it anywhere in life.
-
-I took a deep breath, looked them dead in the eyes, and said, "If you were really that smart, you would have checked the expiration date."
-
-They froze. Their mouth twitched. Their brain was rebooting. And just to put the final nail in the coffin, I pulled out my phone and looked it up.
-
-Guess what? That coupon law they were so sure about didn't exist. I turned my screen around and showed them. Silence.
-
-Then, without another word, they stormed out in pure humiliation. But on the way, they pushed on a door that said "Pull". Not once, not twice, three times.
-
-At this point, I was just watching like it was a nature documentary.
-
-"Finally," I said, "Try pulling."
-
-They yanked the door open so aggressively they almost tripped, and right before stepping outside, they turned back one last time and yelled, "I'm still smarter than you."
-
----
-
-## RESPONSE FORMAT EXAMPLE
-
-Hook:
-[Question that sets up premise in 10 words or less]
-
-Story:
-[Body of the story following the structure above]
-
-
-When given a hook or topic, I will generate a complete story following these exact guidelines, maintaining the specified tone, structure, and satisfying payoff ending.`;
+## Voice and Tense
+- **Perspective:** first-person; the narrator uses "I" throughout.
+When given a hook or topic, I will generate a complete story following these exact guidelines, maintaining the specified tone, structure, and satisfying payoff ending.
+`;
 
 export const Settings = () => {
   const { toast } = useToast();
   const { user } = useAuth();
   const { settings, loading: settingsLoading, saveSettings } = useUserSettings();
-  const { 
-    profiles, 
-    loading: profilesLoading, 
-    createProfile, 
-    updateProfile, 
-    deleteProfile 
+  const {
+    profiles,
+    loading: profilesLoading,
+    createProfile,
+    updateProfile,
+    deleteProfile
   } = useChannelProfiles();
 
   const [customFonts, setCustomFonts] = useState<Font[]>([]);
@@ -308,7 +147,7 @@ export const Settings = () => {
   const [newProfileVoiceId, setNewProfileVoiceId] = useState("");
   const [newProfileStyle, setNewProfileStyle] = useState<StyleOption>('single');
   const [newProfileBackgroundMusic, setNewProfileBackgroundMusic] = useState(false);
-  
+
   const [openrouterModel, setOpenrouterModel] = useState(settings.openrouterModel || "");
   const [openrouterApiKey, setOpenrouterApiKey] = useState(settings.openrouterApiKey || "");
   const [localElevenlabsApiKey, setLocalElevenlabsApiKey] = useState(settings.elevenlabsApiKey || "");
@@ -316,9 +155,12 @@ export const Settings = () => {
   const [localOpenaiApiKey, setLocalOpenaiApiKey] = useState(settings.openaiApiKey || "");
   const [hookSystemPrompt, setHookSystemPrompt] = useState(settings.hookSystemPrompt || DEFAULT_HOOK_PROMPT);
   const [scriptSystemPrompt, setScriptSystemPrompt] = useState(settings.scriptSystemPrompt || DEFAULT_SCRIPT_PROMPT);
+  const [audioSpeedPitch, setAudioSpeedPitch] = useState(settings.audioSpeedPitch || 1.0);
+  const [defaultFont, setDefaultFont] = useState(settings.defaultFont || defaultFonts[0].name);
+  const [customVideoPath, setCustomVideoPath] = useState(settings.customVideoPath || "C:\\Users\\maddo\\OneDrive\\Desktop\\reddit-clipper-v2-1\\backend\\public\\background-videos");
   const [voiceModels, setVoiceModels] = useState<VoiceModel[]>([]);
   const [loadingModels, setLoadingModels] = useState(false);
-  
+
   const [isSaving, setIsSaving] = useState(false);
   const [voices, setVoices] = useState<Voice[]>([]);
   const [loadingVoices, setLoadingVoices] = useState(false);
@@ -334,6 +176,63 @@ export const Settings = () => {
   });
   const [activeTab, setActiveTab] = useState("basic");
 
+  const allFonts = [...defaultFonts, ...customFonts];
+
+  // Function to load a font using @font-face
+  const loadCustomFont = (font: Font) => {
+    if (!font.url) return;
+
+    // Check if it's a Google Fonts URL
+    if (font.url.includes('fonts.googleapis.com')) {
+      // For Google Fonts, we need to add a link element
+      const linkId = `font-${font.name}`;
+
+      // Check if the link already exists
+      if (document.getElementById(linkId)) return;
+
+      const link = document.createElement('link');
+      link.href = font.url;
+      link.rel = 'stylesheet';
+      link.id = linkId;
+
+      document.head.appendChild(link);
+      return;
+    }
+
+    // For direct font files
+    try {
+      // Create a style element for the @font-face declaration
+      const styleId = `font-face-${font.name}`;
+
+      // Check if the style already exists
+      if (document.getElementById(styleId)) return;
+
+      const style = document.createElement('style');
+      style.id = styleId;
+      style.textContent = `
+        @font-face {
+          font-family: '${font.family}';
+          src: url('${font.url}') format('truetype');
+          font-weight: normal;
+          font-style: normal;
+        }
+      `;
+
+      document.head.appendChild(style);
+
+      // Also load the font using FontFace API for better browser support
+      const fontFace = new FontFace(font.family, `url(${font.url})`);
+      fontFace.load().then((loadedFont) => {
+        // @ts-ignore - TypeScript doesn't recognize the add method but it exists
+        document.fonts.add(loadedFont);
+      }).catch((error) => {
+        console.error(`Error creating FontFace for ${font.name}:`, error);
+      });
+    } catch (error) {
+      console.error(`Error loading font ${font.name}:`, error);
+    }
+  };
+
   // Effect to update local state when settings are loaded
   useEffect(() => {
     if (!settingsLoading && settings) {
@@ -343,7 +242,16 @@ export const Settings = () => {
       setLocalElevenlabsVoiceModel(settings.elevenlabsVoiceModel || "");
       setLocalOpenaiApiKey(settings.openaiApiKey || "");
       setHookSystemPrompt(settings.hookSystemPrompt || DEFAULT_HOOK_PROMPT);
-      setScriptSystemPrompt(settings.scriptSystemPrompt || DEFAULT_SCRIPT_PROMPT);
+      let loadedScriptPrompt = settings.scriptSystemPrompt || DEFAULT_SCRIPT_PROMPT;
+      // Force reset if the old "Comedic Justice" prompt is detected in the cache
+      if (loadedScriptPrompt.includes("Comedic Justice")) {
+        console.log("Detected outdated 'Comedic Justice' prompt, resetting to new default.");
+        loadedScriptPrompt = DEFAULT_SCRIPT_PROMPT;
+      }
+      setScriptSystemPrompt(loadedScriptPrompt);
+      setAudioSpeedPitch(settings.audioSpeedPitch || 1.0);
+      setDefaultFont(settings.defaultFont || defaultFonts[0].name);
+      setCustomVideoPath(settings.customVideoPath || "");
       setApiKeyErrors({
         openai: "",
         openrouter: "",
@@ -499,26 +407,25 @@ export const Settings = () => {
         nickname: editingProfile.nickname,
         image_url: channelImage,
         font: editingProfile.font,
-        font_url: selectedFont?.url || null,
+        font_url: selectedFont?.url || undefined,
         voice_id: editingProfile.voice_id,
         style: editingProfile.style,
         has_background_music: editingProfile.has_background_music,
+        background_music_volume: editingProfile.background_music_volume,
         background_video_type: editingProfile.background_video_type,
         hook_animation_type: editingProfile.hook_animation_type || 'fall',
-        audio_speed: editingProfile.audio_speed,
-        subtitle_size: editingProfile.subtitle_size !== undefined && editingProfile.subtitle_size !== null 
-          ? editingProfile.subtitle_size 
+        subtitle_size: editingProfile.subtitle_size !== undefined && editingProfile.subtitle_size !== null
+          ? editingProfile.subtitle_size
           : 64,
-        stroke_size: editingProfile.stroke_size !== undefined && editingProfile.stroke_size !== null 
-          ? editingProfile.stroke_size 
-          : 8,
-        pitch_up: editingProfile.pitch_up
+        stroke_size: editingProfile.stroke_size !== undefined && editingProfile.stroke_size !== null
+          ? editingProfile.stroke_size
+          : 8
       });
 
       setIsEditDialogOpen(false);
       setEditingProfile(null);
       setChannelImage(null);
-      
+
       toast({
         title: "Profile updated",
         description: "The channel profile has been updated successfully.",
@@ -562,25 +469,25 @@ export const Settings = () => {
     voice_id?: string;
     style: 'single' | 'grouped';
     has_background_music: boolean;
+    background_music_volume?: number;
     background_video_type: 'gameplay' | 'satisfying';
     hook_animation_type: 'fall' | 'float';
-    audio_speed: number;
     subtitle_size: number;
     stroke_size: number;
-    pitch_up: boolean;
   }) => {
     try {
       const selectedFont = allFonts.find(f => f.name === data.font);
       await createProfile({
         ...data,
-        font_url: selectedFont?.url || null,
+        background_music_volume: data.background_music_volume || 0.015,
+        font_url: selectedFont?.url || undefined,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
       });
 
       setIsDialogOpen(false);
       setChannelImage(null);
-      
+
       toast({
         title: "Profile created",
         description: "Your channel profile has been created successfully.",
@@ -606,7 +513,10 @@ export const Settings = () => {
         elevenlabsVoiceModel: localElevenlabsVoiceModel,
         openaiApiKey: localOpenaiApiKey,
         hookSystemPrompt,
-        scriptSystemPrompt
+        scriptSystemPrompt,
+        audioSpeedPitch,
+        defaultFont,
+        customVideoPath
       });
 
       setApiKeyErrors({
@@ -737,6 +647,9 @@ export const Settings = () => {
         family: file.name.split('.')[0]
       };
 
+
+
+
       setCustomFonts(prev => [...prev, newFont]);
       loadCustomFont(newFont);
 
@@ -756,122 +669,6 @@ export const Settings = () => {
       setLoadingFonts(false);
     }
   };
-
-  // Function to load a font using @font-face
-  const loadCustomFont = (font: Font) => {
-    if (!font.url) return;
-    
-    // Check if it's a Google Fonts URL
-    if (font.url.includes('fonts.googleapis.com')) {
-      // For Google Fonts, we need to add a link element
-      const linkId = `font-${font.name}`;
-      
-      // Check if the link already exists
-      if (document.getElementById(linkId)) return;
-      
-      const link = document.createElement('link');
-      link.href = font.url;
-      link.rel = 'stylesheet';
-      link.id = linkId;
-      
-      document.head.appendChild(link);
-      return;
-    }
-    
-    // For direct font files
-    try {
-      // Create a style element for the @font-face declaration
-      const styleId = `font-face-${font.name}`;
-      
-      // Check if the style already exists
-      if (document.getElementById(styleId)) return;
-      
-      const style = document.createElement('style');
-      style.id = styleId;
-      style.textContent = `
-        @font-face {
-          font-family: '${font.family}';
-          src: url('${font.url}') format('truetype');
-          font-weight: normal;
-          font-style: normal;
-        }
-      `;
-      
-      document.head.appendChild(style);
-      
-      // Also load the font using FontFace API for better browser support
-      const fontFace = new FontFace(font.family, `url(${font.url})`);
-      fontFace.load().then((loadedFont) => {
-        // @ts-ignore - TypeScript doesn't recognize the add method but it exists
-        document.fonts.add(loadedFont);
-      }).catch((error) => {
-        console.error(`Error loading font ${font.name}:`, error);
-        toast({
-          title: "Error loading font",
-          description: `Failed to load font ${font.name}`,
-          variant: "destructive",
-          duration: 2000,
-        });
-      });
-    } catch (error) {
-      console.error(`Error creating FontFace for ${font.name}:`, error);
-    }
-  };
-
-  // Function to load custom fonts from storage
-  const loadCustomFonts = async () => {
-    if (!user) return;
-
-    setLoadingFonts(true);
-    try {
-      const { data: files, error } = await supabase.storage
-        .from('fonts')
-        .list(`${user.id}/`);
-
-      if (error) throw error;
-
-      const fonts: Font[] = [];
-      for (const file of files) {
-        const { data } = await supabase.storage
-          .from('fonts')
-          .createSignedUrl(`${user.id}/${file.name}`, 365 * 24 * 60 * 60);
-
-        if (data?.signedUrl) {
-          // Extract just the original filename without the UUID
-          // The format is: UUID-originalFilename.extension
-          const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/i;
-          const fontName = file.name.replace(uuidPattern, '').split('.')[0];
-          
-          const font = {
-            name: fontName,
-            url: data.signedUrl,
-            isDefault: false,
-            family: fontName
-          };
-          fonts.push(font);
-          loadCustomFont(font);
-        }
-      }
-
-      setCustomFonts(fonts);
-    } catch (error: any) {
-      toast({
-        title: "Error loading fonts",
-        description: error.message,
-        variant: "destructive",
-        duration: 2000,
-      });
-    } finally {
-      setLoadingFonts(false);
-    }
-  };
-
-  // Load custom fonts on component mount
-  useEffect(() => {
-    if (user) {
-      loadCustomFonts();
-    }
-  }, [user]);
 
   // Function to delete a font
   const handleDeleteFont = async (fontName: string) => {
@@ -916,7 +713,7 @@ export const Settings = () => {
     const loadPromises = defaultFonts
       .filter(font => font.url)
       .map(font => loadCustomFont(font));
-    
+
     await Promise.all(loadPromises);
   };
 
@@ -925,7 +722,7 @@ export const Settings = () => {
     loadDefaultFonts();
   }, []);
 
-  const allFonts = [...defaultFonts, ...customFonts];
+
 
   // Add preload images effect
   useEffect(() => {
@@ -1012,11 +809,24 @@ export const Settings = () => {
           onResetPrompts={handleResetPrompts}
         />
 
+        <AudioSettings
+          audioSpeedPitch={audioSpeedPitch}
+          onAudioSpeedPitchChange={setAudioSpeedPitch}
+        />
+
+        <VideoSettings
+          customVideoPath={customVideoPath}
+          onCustomVideoPathChange={setCustomVideoPath}
+          isSaving={isSaving}
+        />
+
         <FontSettings
           customFonts={customFonts}
           loadingFonts={loadingFonts}
           onFontUpload={handleFontUpload}
           onDeleteFont={handleDeleteFont}
+          defaultFont={defaultFont}
+          onDefaultFontChange={setDefaultFont}
         />
       </div>
 
@@ -1058,7 +868,9 @@ export const Settings = () => {
         customFonts={customFonts}
         voices={voices}
         loadingVoices={loadingVoices}
+        defaultFont={defaultFont}
       />
     </Card>
   );
 };
+

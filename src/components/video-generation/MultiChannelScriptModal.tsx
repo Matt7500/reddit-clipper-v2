@@ -48,7 +48,7 @@ interface MultiChannelScriptModalProps {
 // Function to clean markdown from text
 const cleanMarkdown = (text: string): string => {
   if (!text) return "";
-  
+
   return text
     // Remove headings (# Header)
     .replace(/^#+\s+/gm, '')
@@ -87,7 +87,7 @@ export function MultiChannelScriptModal({
   const { settings } = useUserSettings();
   const { user } = useAuth();
   const { toast } = useToast();
-  const [channelScripts, setChannelScripts] = useState<ChannelScript[]>(() => 
+  const [channelScripts, setChannelScripts] = useState<ChannelScript[]>(() =>
     channels.map(channel => ({
       channelId: channel.id,
       hook: "",
@@ -103,7 +103,7 @@ export function MultiChannelScriptModal({
   const [generationProgress, setGenerationProgress] = useState(0);
   const [generationStep, setGenerationStep] = useState<'initializing' | 'generating_hook' | 'generating_script' | 'refining' | 'finalizing'>('initializing');
   const [isClosing, setIsClosing] = useState(false);
-  
+
   // New state for model selection
   const [hookModel, setHookModel] = useState<string>(settings.openrouterModel || DEFAULT_MODEL);
   const [scriptModel, setScriptModel] = useState<string>(settings.openrouterModel || DEFAULT_MODEL);
@@ -117,7 +117,7 @@ export function MultiChannelScriptModal({
   const handleBackToChannels = React.useCallback(() => {
     // Start closing animation
     setIsClosing(true);
-    
+
     // Wait for animation to complete before actually closing
     setTimeout(() => {
       // Close this modal
@@ -154,17 +154,17 @@ export function MultiChannelScriptModal({
   // Track content completion and trigger animations
   useEffect(() => {
     const newCompletedAnimations: Record<string, boolean> = {};
-    
+
     channelScripts.forEach(cs => {
       const wasComplete = completedAnimations[cs.channelId];
       const isComplete = cs.hook.trim() !== "" && cs.script.trim() !== "";
-      
+
       // Only trigger animation when transitioning from incomplete to complete
       if (!wasComplete && isComplete) {
         newCompletedAnimations[cs.channelId] = true;
       }
     });
-    
+
     if (Object.keys(newCompletedAnimations).length > 0) {
       // Add a small delay to ensure the tab expansion happens first
       setTimeout(() => {
@@ -177,16 +177,16 @@ export function MultiChannelScriptModal({
   }, [channelScripts]);
 
   const handleHookChange = (channelId: string, hook: string) => {
-    setChannelScripts(prev => 
-      prev.map(cs => 
+    setChannelScripts(prev =>
+      prev.map(cs =>
         cs.channelId === channelId ? { ...cs, hook } : cs
       )
     );
   };
 
   const handleScriptChange = (channelId: string, script: string) => {
-    setChannelScripts(prev => 
-      prev.map(cs => 
+    setChannelScripts(prev =>
+      prev.map(cs =>
         cs.channelId === channelId ? { ...cs, script } : cs
       )
     );
@@ -194,10 +194,10 @@ export function MultiChannelScriptModal({
 
   const handleGenerateAll = () => {
     // Find channels with complete content (both hook and script)
-    const completeChannels = channelScripts.filter(cs => 
+    const completeChannels = channelScripts.filter(cs =>
       cs.hook.trim() !== "" && cs.script.trim() !== ""
     );
-    
+
     if (completeChannels.length === 0) {
       toast({
         title: "No complete content to generate",
@@ -207,13 +207,13 @@ export function MultiChannelScriptModal({
       });
       return;
     }
-    
+
     // Find channels with partial content
-    const partialChannels = channelScripts.filter(cs => 
-      (cs.hook.trim() !== "" && cs.script.trim() === "") || 
+    const partialChannels = channelScripts.filter(cs =>
+      (cs.hook.trim() !== "" && cs.script.trim() === "") ||
       (cs.hook.trim() === "" && cs.script.trim() !== "")
     );
-    
+
     if (partialChannels.length > 0) {
       // Get channel names for incomplete channels
       const partialChannelNames = partialChannels.map(cs => {
@@ -222,7 +222,7 @@ export function MultiChannelScriptModal({
         const missingPart = cs.hook.trim() === "" ? "hook" : "script";
         return `${name} (missing ${missingPart})`;
       });
-      
+
       toast({
         title: "Incomplete content detected",
         description: `The following channels have incomplete content: ${partialChannelNames.join(", ")}`,
@@ -231,14 +231,14 @@ export function MultiChannelScriptModal({
       });
       return;
     }
-    
+
     // Clean markdown from all texts before generating
     const cleanedChannelScripts = completeChannels.map(cs => ({
       ...cs,
       hook: cleanMarkdown(cs.hook),
       script: cleanMarkdown(cs.script)
     }));
-    
+
     // All validation passed, generate videos with cleaned text
     onGenerate(cleanedChannelScripts);
   };
@@ -259,14 +259,14 @@ export function MultiChannelScriptModal({
     setGeneratingHook(channelId);
     setGenerationProgress(0);
     setGenerationStep('initializing');
-    
+
     try {
       // Start progress animation
       setTimeout(() => {
         setGenerationStep('generating_hook');
         setGenerationProgress(25);
       }, 500);
-      
+
       // Make API call to generate hook only
       const response = await fetch('/api/generate-script', {
         method: 'POST',
@@ -281,22 +281,22 @@ export function MultiChannelScriptModal({
           userId: user?.id, // Pass the user ID to use custom prompts
         }),
       });
-      
+
       // Update progress
       setGenerationProgress(60);
-      
+
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.error || 'Failed to generate hook');
       }
-      
+
       // Get response data
       const data = await response.json();
-      
+
       // Final progress step
       setGenerationStep('finalizing');
       setGenerationProgress(90);
-      
+
       if (data.success) {
         // Short delay to show the finalizing step
         setTimeout(() => {
@@ -304,10 +304,10 @@ export function MultiChannelScriptModal({
           handleHookChange(channelId, data.hook);
           // Clear the script since we have a new hook
           handleScriptChange(channelId, "");
-          
+
           // Complete the progress
           setGenerationProgress(100);
-          
+
           // Reset after a short delay
           setTimeout(() => {
             setGeneratingHook(null);
@@ -363,8 +363,8 @@ export function MultiChannelScriptModal({
     setGenerationStep('initializing');
 
     // --- Use EventSource for SSE ---
-    const eventSourceUrl = '/api/generate-script'; 
-    
+    const eventSourceUrl = '/api/generate-script';
+
     // Create the POST body
     const body = JSON.stringify({
       openaiApiKey: settings.openaiApiKey,
@@ -388,8 +388,8 @@ export function MultiChannelScriptModal({
       });
 
       if (!response.ok || !response.body) {
-        const errorData = response.headers.get('content-type')?.includes('application/json') 
-          ? await response.json() 
+        const errorData = response.headers.get('content-type')?.includes('application/json')
+          ? await response.json()
           : { error: `Request failed with status ${response.status}` };
         throw new Error(errorData.error || 'Failed to establish stream connection');
       }
@@ -455,7 +455,7 @@ export function MultiChannelScriptModal({
                     setGenerationStep('initializing');
                   }, 500); // Delay before resetting
                 }, 300); // Delay to show 100%
-                
+
                 reader.cancel(); // Close the stream reader as we are done
                 return; // Exit processing loop
 
@@ -497,7 +497,7 @@ export function MultiChannelScriptModal({
     }
   };
 
-  const isValid = channelScripts.some(cs => 
+  const isValid = channelScripts.some(cs =>
     cs.hook.trim() !== "" && cs.script.trim() !== ""
   );
 
@@ -505,7 +505,7 @@ export function MultiChannelScriptModal({
   const isAnyGenerationActive = generatingSingleChannel !== null || generatingHook !== null;
 
   // Count how many channels have content and are selected
-  const channelsWithContent = channelScripts.filter(cs => 
+  const channelsWithContent = channelScripts.filter(cs =>
     cs.hook.trim() !== "" && cs.script.trim() !== ""
   ).length;
 
@@ -580,15 +580,15 @@ export function MultiChannelScriptModal({
   if (!isOpen) {
     return null;
   }
-  
+
   return (
-    <Dialog 
-      open={isOpen} 
+    <Dialog
+      open={isOpen}
       onOpenChange={(open: boolean) => {
         if (!open) {
           // Start closing animation
           setIsClosing(true);
-          
+
           // Wait for animation to complete before actually closing
           setTimeout(() => {
             onOpenChange(false);
@@ -599,7 +599,7 @@ export function MultiChannelScriptModal({
         }
       }}
     >
-      <DialogContent 
+      <DialogContent
         className={cn(
           "bg-[#222222] text-white border border-white/10 p-6",
           "sm:max-w-[1000px] max-h-[90vh] h-[90vh] overflow-hidden flex flex-col",
@@ -707,10 +707,10 @@ export function MultiChannelScriptModal({
             animation: dialogClose 0.2s ease-out forwards;
           }
         `}</style>
-        
+
         <div className="flex-1 overflow-hidden flex flex-col">
-          <Tabs 
-            value={activeTab} 
+          <Tabs
+            value={activeTab}
             onValueChange={setActiveTab}
             className="w-full flex-1 flex flex-col"
           >
@@ -729,10 +729,10 @@ export function MultiChannelScriptModal({
                   const currentIndex = channels.findIndex(c => c.id === channel.id);
                   const showAnimation = completedAnimations[channel.id];
                   const isGenerating = generatingSingleChannel === channel.id;
-                  
+
                   return (
-                    <TabsTrigger 
-                      key={channel.id} 
+                    <TabsTrigger
+                      key={channel.id}
                       value={channel.id}
                       className={cn(
                         "flex items-center gap-2 rounded-md relative",
@@ -750,9 +750,9 @@ export function MultiChannelScriptModal({
                           isGenerating && "animate-pulse"
                         )}>
                           {channel.image_url ? (
-                            <img 
-                              src={channel.image_url} 
-                              alt={channel.name} 
+                            <img
+                              src={channel.image_url}
+                              alt={channel.name}
                               className="w-full h-full object-cover"
                             />
                           ) : (
@@ -765,11 +765,11 @@ export function MultiChannelScriptModal({
                           {channel.nickname || channel.name}
                         </span>
                       </div>
-                      
+
                       {/* Status indicators */}
                       <div className="flex items-center gap-1 flex-shrink-0 ml-1">
                         {hasContent && (
-                          <div 
+                          <div
                             className={cn(
                               "w-5 h-5 rounded-full bg-green-500 flex items-center justify-center",
                               showAnimation && "animate-scale-in"
@@ -778,9 +778,9 @@ export function MultiChannelScriptModal({
                             <Check className="w-3 h-3 text-black" />
                           </div>
                         )}
-                        
+
                         {hasPartialContent && (
-                          <div 
+                          <div
                             className="w-5 h-5 rounded-full bg-yellow-500 flex items-center justify-center"
                             title={hasHook ? "Missing script" : "Missing hook"}
                           >
@@ -791,9 +791,9 @@ export function MultiChannelScriptModal({
                     </TabsTrigger>
                   );
                 })}
-                
+
                 {channels.length > 5 && (
-                  <TabsTrigger 
+                  <TabsTrigger
                     value="more"
                     className={cn(
                       "flex items-center gap-2 px-4 py-2 rounded-md",
@@ -816,7 +816,7 @@ export function MultiChannelScriptModal({
                 )}
               </TabsList>
             </div>
-            
+
             {/* Model selection section */}
             <div className="flex gap-4 mb-4 p-2 border-b border-white/10 pb-4">
               <div className="flex-1">
@@ -850,18 +850,18 @@ export function MultiChannelScriptModal({
                 </Select>
               </div>
             </div>
-            
+
             <div className="flex-1 py-1 px-1 overflow-y-auto">
               {channels.map(channel => {
                 const channelScript = channelScripts.find(cs => cs.channelId === channel.id);
                 if (!channelScript) return null;
-                
+
                 const currentIndex = channels.findIndex(c => c.id === channel.id);
                 const isChannelGenerating = getGenerationTypeForChannel(channel.id) !== null;
                 const generationType = getGenerationTypeForChannel(channel.id);
                 const hasContent = channelScript.hook.trim() !== "" && channelScript.script.trim() !== "";
                 const hasHook = channelScript.hook.trim() !== "";
-                
+
                 return (
                   <TabsContent key={channel.id} value={channel.id} className="mt-0 h-full">
                     <div className="border border-white/10 rounded-lg p-4 bg-[#2A2A2A] h-full flex flex-col">
@@ -869,9 +869,9 @@ export function MultiChannelScriptModal({
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-full overflow-hidden border border-white/10 bg-[#1A1A1A] flex items-center justify-center">
                             {channel.image_url ? (
-                              <img 
-                                src={channel.image_url} 
-                                alt={channel.name} 
+                              <img
+                                src={channel.image_url}
+                                alt={channel.name}
                                 className="w-full h-full object-cover"
                               />
                             ) : (
@@ -882,13 +882,11 @@ export function MultiChannelScriptModal({
                           </div>
                           <div>
                             <h3 className="text-base font-semibold text-white">
-                              {channel.nickname 
-                                ? `${channel.nickname} (${channel.name})` 
+                              {channel.nickname
+                                ? `${channel.nickname} (${channel.name})`
                                 : channel.name}
                             </h3>
-                            {channel.description && (
-                              <p className="text-xs text-zinc-400 truncate max-w-[400px]">{channel.description}</p>
-                            )}
+
                           </div>
                         </div>
                         <div className="flex gap-2">
@@ -930,7 +928,7 @@ export function MultiChannelScriptModal({
                           </Button>
                         </div>
                       </div>
-                      
+
                       {isChannelGenerating && (
                         <div className="mb-5">
                           <div className="flex justify-between items-center mb-1">
@@ -946,7 +944,7 @@ export function MultiChannelScriptModal({
                           <Progress value={generationProgress} className="h-1" />
                         </div>
                       )}
-                      
+
                       <div className="flex-1 flex flex-col h-full space-y-3">
                         <div>
                           <div className="flex justify-between items-center mb-2">
@@ -964,7 +962,7 @@ export function MultiChannelScriptModal({
                             disabled={isAnyGenerationActive}
                           />
                         </div>
-                        
+
                         <div className="flex-1 flex flex-col min-h-0">
                           <div className="flex justify-between items-center mb-2">
                             <div className="flex items-center">
@@ -992,7 +990,7 @@ export function MultiChannelScriptModal({
             </div>
           </Tabs>
         </div>
-        
+
         <div className="flex justify-between items-center mt-2 pt-2">
           <Button
             onClick={handleBackToChannels}

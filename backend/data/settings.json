@@ -1,0 +1,17 @@
+{
+  "test-user-123": {
+    "openaiApiKey": "sk-test-openai",
+    "elevenlabsApiKey": "sk-test-elevenlabs",
+    "theme": "dark"
+  },
+  "3fd1b594-13e5-49d3-b6ad-03c9bca98e9d": {
+    "customVideoPath": "C:\\Users\\maddo\\OneDrive\\Desktop\\reddit-clipper-v2-1\\backend\\public\\background-videos",
+    "openrouterApiKey": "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",
+    "openrouterModel": "",
+    "elevenlabsApiKey": "sk_37493b0a6cf7fa9953c20ae175ca3cec547724e4a90570d7",
+    "elevenlabsVoiceModel": "eleven_multilingual_v2",
+    "openaiApiKey": "",
+    "audioSpeedPitch": 1.2,
+    "defaultFont": "Mont"
+  }
+}

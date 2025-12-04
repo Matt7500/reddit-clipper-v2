@@ -24,16 +24,15 @@ interface CreateProfileDialogProps {
     background_music_volume?: number;
     background_video_type: BackgroundVideoType;
     hook_animation_type: HookAnimationType;
-    audio_speed: number;
     subtitle_size: number;
     stroke_size: number;
-    pitch_up: boolean;
   }) => Promise<void>;
   channelImage: string | null;
   onImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   customFonts: Font[];
   voices: Voice[];
   loadingVoices: boolean;
+  defaultFont?: string;
 }
 
 export const CreateProfileDialog = ({
@@ -45,94 +44,67 @@ export const CreateProfileDialog = ({
   customFonts,
   voices,
   loadingVoices,
+  defaultFont
 }: CreateProfileDialogProps) => {
   const [activeTab, setActiveTab] = useState("basic");
   const [newProfileName, setNewProfileName] = useState("");
   const [newProfileNickname, setNewProfileNickname] = useState("");
-  const [newProfileFont, setNewProfileFont] = useState(defaultFonts[0].name);
+  const [newProfileFont, setNewProfileFont] = useState(defaultFont || defaultFonts[0].name);
   const [newProfileVoiceId, setNewProfileVoiceId] = useState("");
   const [newProfileStyle, setNewProfileStyle] = useState<StyleOption>('single');
+  const [newProfileBackgroundMusic, setNewProfileBackgroundMusic] = useState(false);
+  const [newProfileBackgroundMusicVolume, setNewProfileBackgroundMusicVolume] = useState(0.15);
   const [newProfileBackgroundVideoType, setNewProfileBackgroundVideoType] = useState<BackgroundVideoType>('gameplay');
   const [newProfileHookAnimationType, setNewProfileHookAnimationType] = useState<HookAnimationType>('fall');
-  const [newProfileBackgroundMusic, setNewProfileBackgroundMusic] = useState(false);
-  const [newProfileBackgroundMusicVolume, setNewProfileBackgroundMusicVolume] = useState<number>(0.015);
-  const [newProfileAudioSpeed, setNewProfileAudioSpeed] = useState<number>(1.3);
-  const [newProfileSubtitleSize, setNewProfileSubtitleSize] = useState<number>(64);
-  const [newProfileStrokeSize, setNewProfileStrokeSize] = useState<number>(8);
-  const [newProfilePitchUp, setNewProfilePitchUp] = useState(false);
-  const [subtitleSizeInput, setSubtitleSizeInput] = useState<string>("64");
-  const [strokeSizeInput, setStrokeSizeInput] = useState<string>("8");
-  const [invalidInputs, setInvalidInputs] = useState<{[key: string]: boolean}>({
+  const [subtitleSizeInput, setSubtitleSizeInput] = useState("64");
+  const [strokeSizeInput, setStrokeSizeInput] = useState("8");
+  const [newProfileSubtitleSize, setNewProfileSubtitleSize] = useState(64);
+  const [newProfileStrokeSize, setNewProfileStrokeSize] = useState(8);
+  const [invalidInputs, setInvalidInputs] = useState<{ [key: string]: boolean }>({
     subtitleSize: false,
     strokeSize: false
   });
 
+  const allFonts = [...defaultFonts, ...customFonts];
+
   useEffect(() => {
     if (isOpen) {
+      setActiveTab("basic");
       setNewProfileName("");
       setNewProfileNickname("");
-      setNewProfileFont(defaultFonts[0].name);
+      setNewProfileFont(defaultFont || defaultFonts[0].name);
       setNewProfileVoiceId("");
       setNewProfileStyle('single');
+      setNewProfileBackgroundMusic(false);
+      setNewProfileBackgroundMusicVolume(0.15);
       setNewProfileBackgroundVideoType('gameplay');
       setNewProfileHookAnimationType('fall');
-      setNewProfileBackgroundMusic(false);
-      setNewProfileBackgroundMusicVolume(0.015);
-      setNewProfileAudioSpeed(1.3);
-      setNewProfileSubtitleSize(64);
-      setNewProfileStrokeSize(8);
-      setNewProfilePitchUp(false);
       setSubtitleSizeInput("64");
       setStrokeSizeInput("8");
-      setInvalidInputs({
-        subtitleSize: false,
-        strokeSize: false
-      });
-      setActiveTab("basic");
+      setNewProfileSubtitleSize(64);
+      setNewProfileStrokeSize(8);
+      setInvalidInputs({ subtitleSize: false, strokeSize: false });
     }
-  }, [isOpen]);
+  }, [isOpen, defaultFont]);
 
-  const isValid = newProfileName.trim() !== "" && newProfileVoiceId !== "" && channelImage !== null;
-
-  const handleCreateProfile = async () => {
-    if (!isValid) return;
-
-    await onCreateProfile({
+  const handleCreateProfile = () => {
+    onCreateProfile({
       name: newProfileName,
-      nickname: newProfileNickname.trim() || undefined,
+      nickname: newProfileNickname || undefined,
       image_url: channelImage,
       font: newProfileFont,
-      voice_id: newProfileVoiceId,
+      voice_id: newProfileVoiceId || undefined,
       style: newProfileStyle,
-      background_video_type: newProfileBackgroundVideoType,
-      hook_animation_type: newProfileHookAnimationType,
       has_background_music: newProfileBackgroundMusic,
       background_music_volume: newProfileBackgroundMusicVolume,
-      audio_speed: newProfileAudioSpeed,
+      background_video_type: newProfileBackgroundVideoType,
+      hook_animation_type: newProfileHookAnimationType,
       subtitle_size: newProfileSubtitleSize,
-      stroke_size: newProfileStrokeSize,
-      pitch_up: newProfilePitchUp,
+      stroke_size: newProfileStrokeSize
     });
-
-    // Reset form
-    setNewProfileName("");
-    setNewProfileNickname("");
-    setNewProfileFont(defaultFonts[0].name);
-    setNewProfileVoiceId("");
-    setNewProfileStyle('single');
-    setNewProfileBackgroundVideoType('gameplay');
-    setNewProfileHookAnimationType('fall');
-    setNewProfileBackgroundMusic(false);
-    setNewProfileBackgroundMusicVolume(0.015);
-    setNewProfileAudioSpeed(1.3);
-    setNewProfileSubtitleSize(64);
-    setNewProfileStrokeSize(8);
-    setNewProfilePitchUp(false);
-    setSubtitleSizeInput("64");
-    setStrokeSizeInput("8");
   };
 
-  const allFonts = [...defaultFonts, ...customFonts];
+  const isValid = newProfileName.trim() !== "" && newProfileFont !== "" && !invalidInputs.subtitleSize && !invalidInputs.strokeSize;
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -144,9 +116,9 @@ export const CreateProfileDialog = ({
           </DialogDescription>
         </DialogHeader>
 
-        <Tabs 
-          value={activeTab} 
-          onValueChange={setActiveTab} 
+        <Tabs
+          value={activeTab}
+          onValueChange={setActiveTab}
           className="flex-1 flex flex-col"
         >
           <TabsList className="grid grid-cols-3 bg-[#2A2A2A] h-[72px]">
@@ -179,16 +151,16 @@ export const CreateProfileDialog = ({
                   <div className="flex items-center gap-4">
                     {channelImage && (
                       <div className="w-16 h-16 rounded-full overflow-hidden border border-white/10">
-                        <img 
-                          src={channelImage} 
-                          alt="Channel" 
+                        <img
+                          src={channelImage}
+                          alt="Channel"
                           className="w-full h-full object-cover"
                         />
                       </div>
                     )}
                     <div className="flex-1">
                       <label className="cursor-pointer">
-                        <Input 
+                        <Input
                           type="file"
                           accept="image/*"
                           className="hidden"
@@ -205,7 +177,7 @@ export const CreateProfileDialog = ({
                 <div className="flex gap-4">
                   <div className="flex-1 space-y-2">
                     <label className="text-sm text-muted-foreground">Channel Name</label>
-                    <Input 
+                    <Input
                       type="text"
                       placeholder="Enter your channel name"
                       value={newProfileName}
@@ -215,7 +187,7 @@ export const CreateProfileDialog = ({
                   </div>
                   <div className="flex-1 space-y-2">
                     <label className="text-sm text-muted-foreground">Nickname (Optional)</label>
-                    <Input 
+                    <Input
                       type="text"
                       placeholder="Display name"
                       value={newProfileNickname}
@@ -223,29 +195,6 @@ export const CreateProfileDialog = ({
                       className="bg-[#2A2A2A] border-[#3A3A3A]"
                       maxLength={32}
                     />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm text-muted-foreground">Audio Speed</label>
-                  <div className="space-y-3">
-                    <div className="flex justify-between items-center">
-                      <span className="text-xs text-muted-foreground">Slower</span>
-                      <span className="text-sm text-white font-medium">{newProfileAudioSpeed.toFixed(1)}x</span>
-                      <span className="text-xs text-muted-foreground">Faster</span>
-                    </div>
-                    <Slider 
-                      value={[newProfileAudioSpeed]}
-                      min={1.0}
-                      max={2.0}
-                      step={0.1}
-                      onValueChange={(value) => {
-                        setNewProfileAudioSpeed(value[0]);
-                      }}
-                      className="w-full"
-                    />
-                    <p className="text-xs text-muted-foreground text-center">
-                      Adjusts the speed of both intro and main audio
-                    </p>
                   </div>
                 </div>
               </div>
@@ -256,21 +205,21 @@ export const CreateProfileDialog = ({
                 <h3 className="font-medium text-white">Appearance</h3>
                 <div className="space-y-2">
                   <label className="text-sm text-muted-foreground">Font</label>
-                  <Select 
-                    value={newProfileFont} 
+                  <Select
+                    value={newProfileFont}
                     onValueChange={setNewProfileFont}
                   >
                     <SelectTrigger className="bg-[#2A2A2A] border-[#3A3A3A]">
                       <SelectValue placeholder="Select a font">
-                        <span style={{ 
-                          fontFamily: allFonts.find(f => f.name === newProfileFont)?.family 
+                        <span style={{
+                          fontFamily: allFonts.find(f => f.name === newProfileFont)?.family
                         }}>
                           {newProfileFont}
                         </span>
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent className="bg-[#222222] border border-[#3A3A3A]">
-                      <SelectItem 
+                      <SelectItem
                         value="default-fonts-header"
                         className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer font-semibold"
                         disabled
@@ -278,8 +227,8 @@ export const CreateProfileDialog = ({
                         Default Fonts
                       </SelectItem>
                       {defaultFonts.map((font) => (
-                        <SelectItem 
-                          key={font.name} 
+                        <SelectItem
+                          key={font.name}
                           value={font.name}
                           className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer"
                           style={{ fontFamily: font.family }}
@@ -289,7 +238,7 @@ export const CreateProfileDialog = ({
                       ))}
                       {customFonts.length > 0 && (
                         <>
-                          <SelectItem 
+                          <SelectItem
                             value="custom-fonts-header"
                             className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer font-semibold mt-2"
                             disabled
@@ -297,8 +246,8 @@ export const CreateProfileDialog = ({
                             Custom Fonts
                           </SelectItem>
                           {customFonts.map((font) => (
-                            <SelectItem 
-                              key={font.name} 
+                            <SelectItem
+                              key={font.name}
                               value={font.name}
                               className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer"
                               style={{ fontFamily: font.family }}
@@ -314,7 +263,7 @@ export const CreateProfileDialog = ({
                 <div className="flex gap-4">
                   <div className="flex-1 space-y-2">
                     <label className="text-sm text-muted-foreground">Subtitle Text Size</label>
-                    <Input 
+                    <Input
                       type="text"
                       placeholder="Enter subtitle text size"
                       value={subtitleSizeInput}
@@ -346,7 +295,7 @@ export const CreateProfileDialog = ({
                   </div>
                   <div className="flex-1 space-y-2">
                     <label className="text-sm text-muted-foreground">Subtitle Outline Size</label>
-                    <Input 
+                    <Input
                       type="text"
                       placeholder="Enter stroke size"
                       value={strokeSizeInput}
@@ -380,8 +329,8 @@ export const CreateProfileDialog = ({
                 <div className="flex gap-4">
                   <div className="flex-1 space-y-2">
                     <label className="text-sm text-muted-foreground">Subtitle Style</label>
-                    <Select 
-                      value={newProfileStyle} 
+                    <Select
+                      value={newProfileStyle}
                       onValueChange={(value: StyleOption) => setNewProfileStyle(value)}
                     >
                       <SelectTrigger className="bg-[#2A2A2A] border-[#3A3A3A]">
@@ -389,8 +338,8 @@ export const CreateProfileDialog = ({
                       </SelectTrigger>
                       <SelectContent className="bg-[#222222] border border-[#3A3A3A]">
                         {styles.map((style) => (
-                          <SelectItem 
-                            key={style.value} 
+                          <SelectItem
+                            key={style.value}
                             value={style.value}
                             className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer"
                           >
@@ -402,8 +351,8 @@ export const CreateProfileDialog = ({
                   </div>
                   <div className="flex-1 space-y-2">
                     <label className="text-sm text-muted-foreground">Background Video</label>
-                    <Select 
-                      value={newProfileBackgroundVideoType} 
+                    <Select
+                      value={newProfileBackgroundVideoType}
                       onValueChange={(value: BackgroundVideoType) => setNewProfileBackgroundVideoType(value)}
                     >
                       <SelectTrigger className="bg-[#2A2A2A] border-[#3A3A3A]">
@@ -411,8 +360,8 @@ export const CreateProfileDialog = ({
                       </SelectTrigger>
                       <SelectContent className="bg-[#222222] border border-[#3A3A3A]">
                         {backgroundVideoTypes.map((type) => (
-                          <SelectItem 
-                            key={type.value} 
+                          <SelectItem
+                            key={type.value}
                             value={type.value}
                             className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer"
                           >
@@ -425,8 +374,8 @@ export const CreateProfileDialog = ({
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm text-muted-foreground">Hook Animation</label>
-                  <Select 
-                    value={newProfileHookAnimationType} 
+                  <Select
+                    value={newProfileHookAnimationType}
                     onValueChange={(value: HookAnimationType) => setNewProfileHookAnimationType(value)}
                   >
                     <SelectTrigger className="bg-[#2A2A2A] border-[#3A3A3A]">
@@ -434,8 +383,8 @@ export const CreateProfileDialog = ({
                     </SelectTrigger>
                     <SelectContent className="bg-[#222222] border border-[#3A3A3A]">
                       {hookAnimationTypes.map((type) => (
-                        <SelectItem 
-                          key={type.value} 
+                        <SelectItem
+                          key={type.value}
                           value={type.value}
                           className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer"
                         >
@@ -454,8 +403,8 @@ export const CreateProfileDialog = ({
                   <h3 className="font-medium text-white">Voice Settings</h3>
                   <div className="space-y-2">
                     <label className="text-sm text-muted-foreground">Voice</label>
-                    <Select 
-                      value={newProfileVoiceId} 
+                    <Select
+                      value={newProfileVoiceId}
                       onValueChange={setNewProfileVoiceId}
                     >
                       <SelectTrigger className="bg-[#2A2A2A] border-[#3A3A3A]">
@@ -465,8 +414,8 @@ export const CreateProfileDialog = ({
                       </SelectTrigger>
                       <SelectContent className="bg-[#222222] border border-[#3A3A3A]">
                         {voices.map((voice) => (
-                          <SelectItem 
-                            key={voice.voice_id} 
+                          <SelectItem
+                            key={voice.voice_id}
                             value={voice.voice_id}
                             className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer"
                           >
@@ -475,18 +424,6 @@ export const CreateProfileDialog = ({
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
-                  
-                  <div className="flex items-center justify-between space-x-2">
-                    <div className="space-y-0.5">
-                      <label className="text-sm text-white">Pitch Up</label>
-                      <p className="text-xs text-muted-foreground">Increase the pitch of the voice</p>
-                    </div>
-                    <Switch
-                      checked={newProfilePitchUp}
-                      onCheckedChange={setNewProfilePitchUp}
-                      className="data-[state=checked]:bg-primary"
-                    />
                   </div>
                 </div>
 
@@ -501,7 +438,7 @@ export const CreateProfileDialog = ({
                       onCheckedChange={setNewProfileBackgroundMusic}
                     />
                   </div>
-                  
+
                   {newProfileBackgroundMusic && (
                     <div className="space-y-3 pt-2">
                       <div className="flex justify-between items-center">
@@ -510,7 +447,7 @@ export const CreateProfileDialog = ({
                           {Math.round(newProfileBackgroundMusicVolume * 100)}%
                         </span>
                       </div>
-                      <Slider 
+                      <Slider
                         defaultValue={[newProfileBackgroundMusicVolume * 100]}
                         max={100}
                         step={1}
@@ -538,4 +475,4 @@ export const CreateProfileDialog = ({
       </DialogContent>
     </Dialog>
   );
-}; 
+};

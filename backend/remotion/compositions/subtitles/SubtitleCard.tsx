@@ -1,17 +1,5 @@
-import { useCurrentFrame, interpolate, Easing } from 'remotion';
+import { useCurrentFrame, interpolate, Easing, staticFile } from 'remotion';
 import React, { useEffect } from 'react';
-
-// S3 asset utility function
-const getS3AssetUrl = (path: string) => {
-  const bucketName = process.env.AWS_S3_ASSETS_BUCKET || 'reddit-clipper-assets';
-  return `https://${bucketName}.s3.us-east-1.amazonaws.com/${path}`;
-};
-
-// S3 asset paths
-const s3Assets = {
-  jelleeFont: getS3AssetUrl('fonts/Jellee-Roman.ttf'),
-  robotoFont: getS3AssetUrl('fonts/Roboto-Bold.ttf')
-};
 
 interface Props {
   text: string;
@@ -32,10 +20,10 @@ const colorMap = {
   purple: '#ff00ff'
 };
 
-export const SubtitleCard: React.FC<Props> = ({ 
-  text, 
-  startFrame, 
-  duration, 
+export const SubtitleCard: React.FC<Props> = ({
+  text,
+  startFrame,
+  duration,
   color = 'white',
   font = 'Jellee',
   fontUrl,
@@ -44,6 +32,25 @@ export const SubtitleCard: React.FC<Props> = ({
 }) => {
   const frame = useCurrentFrame();
   const relativeFrame = frame - startFrame;
+
+  // Load fonts from local public directory
+  useEffect(() => {
+    const loadFont = async (fontName: string, fontPath: string) => {
+      try {
+        const fontFace = new FontFace(fontName, `url(${staticFile(fontPath)})`);
+        const loadedFace = await fontFace.load();
+        (document.fonts as any).add(loadedFace);
+        console.log(`${fontName} font loaded successfully`);
+      } catch (error) {
+        console.error(`Error loading ${fontName} font:`, error);
+      }
+    };
+
+    // Load default fonts
+    loadFont('Jellee', 'fonts/Jellee-Roman.ttf');
+    loadFont('Roboto', 'fonts/Roboto-Bold.ttf');
+    loadFont('Mont', 'fonts/Mont-HeavyDEMO.ttf');
+  }, []);
 
   // Load custom font if provided
   useEffect(() => {
@@ -57,33 +64,12 @@ export const SubtitleCard: React.FC<Props> = ({
     }
   }, [font, fontUrl]);
 
-  // Load default Jellee font from S3 as fallback
-  useEffect(() => {
-    const defaultFontFace = new FontFace('Jellee', `url(${s3Assets.jelleeFont})`);
-    defaultFontFace.load().then((loadedFace) => {
-      (document.fonts as any).add(loadedFace);
-    }).catch((error) => {
-      console.error('Error loading Jellee font from S3:', error);
-    });
-  }, []);
-  
-  // Load Roboto font from S3 as another fallback
-  useEffect(() => {
-    const robotoFontFace = new FontFace('Roboto', `url(${s3Assets.robotoFont})`);
-    robotoFontFace.load().then((loadedFace) => {
-      (document.fonts as any).add(loadedFace);
-      console.log('Roboto font loaded from S3 in SubtitleCard');
-    }).catch((error) => {
-      console.error('Error loading Roboto font from S3:', error);
-    });
-  }, []);
-
   // Pop animation timing
   const popInDuration = 6; // frames
 
   const scale = interpolate(
     relativeFrame,
-    [0, popInDuration/2, popInDuration],
+    [0, popInDuration / 2, popInDuration],
     [0.95, 1.05, 1],
     {
       extrapolateLeft: 'clamp',
@@ -139,4 +125,4 @@ export const SubtitleCard: React.FC<Props> = ({
       </h1>
     </div>
   );
-}; 
+};

@@ -22,41 +22,47 @@ export interface Font {
 }
 
 export const defaultFonts: Font[] = [
-  { 
-    name: "Inter", 
-    family: "Inter", 
+  {
+    name: "Inter",
+    family: "Inter",
     isDefault: true,
     url: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
   },
-  { 
-    name: "Roboto", 
-    family: "Roboto", 
+  {
+    name: "Roboto",
+    family: "Roboto",
     isDefault: true,
     url: "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap"
   },
-  { 
-    name: "Open Sans", 
-    family: "Open Sans", 
+  {
+    name: "Open Sans",
+    family: "Open Sans",
     isDefault: true,
     url: "https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&display=swap"
   },
-  { 
-    name: "Montserrat", 
-    family: "Montserrat", 
+  {
+    name: "Montserrat",
+    family: "Montserrat",
     isDefault: true,
     url: "https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap"
   },
-  { 
-    name: "Poppins", 
-    family: "Poppins", 
+  {
+    name: "Poppins",
+    family: "Poppins",
     isDefault: true,
     url: "https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
   },
-  { 
-    name: "Jellee", 
-    family: "Jellee", 
+  {
+    name: "Jellee",
+    family: "Jellee",
     isDefault: true,
     url: "https://ybykvsrrnkvsrbczhggb.supabase.co/storage/v1/object/public/default-fonts/Jellee.ttf"
+  },
+  {
+    name: "Mont",
+    family: "Mont",
+    isDefault: false,
+    url: "/fonts/Mont-HeavyDEMO.ttf"
   },
 ];
 
@@ -91,4 +97,4 @@ export interface EditingKeys {
   openai: boolean;
   openrouter: boolean;
   elevenlabs: boolean;
-} 
+}

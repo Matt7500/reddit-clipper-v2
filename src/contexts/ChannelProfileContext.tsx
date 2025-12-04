@@ -22,11 +22,11 @@ const ChannelProfileContext = createContext<ChannelProfileContextType>({
   profiles: [],
   loading: true,
   error: null,
-  createProfile: async () => {},
-  updateProfile: async () => {},
-  deleteProfile: async () => {},
-  refreshProfiles: async () => {},
-  clearProfiles: () => {},
+  createProfile: async () => { },
+  updateProfile: async () => { },
+  deleteProfile: async () => { },
+  refreshProfiles: async () => { },
+  clearProfiles: () => { },
 });
 
 export const useChannelProfiles = () => useContext(ChannelProfileContext);
@@ -49,9 +49,9 @@ export const ChannelProfileProvider = ({ children }: { children: React.ReactNode
     // Process profiles to refresh signed URLs and ensure style property
     const processedProfiles = await Promise.all(data.map(async (profile) => {
       let processedProfile = { ...profile, style: profile.style || 'single' };
-      
+
       if (!processedProfile.image_url) return processedProfile;
-      
+
       try {
         // Extract the path from the URL
         let path = '';
@@ -62,12 +62,12 @@ export const ChannelProfileProvider = ({ children }: { children: React.ReactNode
         } else if (processedProfile.image_url.includes('/sign/profile-images/')) {
           path = processedProfile.image_url.split('/sign/profile-images/')[1].split('?')[0];
         }
-        
+
         if (path) {
           const { data } = await supabase.storage
             .from('profile-images')
             .createSignedUrl(path, 365 * 24 * 60 * 60);
-          
+
           if (data?.signedUrl) {
             processedProfile = { ...processedProfile, image_url: data.signedUrl };
           }
@@ -75,7 +75,7 @@ export const ChannelProfileProvider = ({ children }: { children: React.ReactNode
       } catch (error) {
         console.error(`Error refreshing signed URL for profile ${processedProfile.id}:`, error);
       }
-      
+
       return processedProfile;
     }));
 
@@ -145,11 +145,11 @@ export const ChannelProfileProvider = ({ children }: { children: React.ReactNode
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         background_video_type: profile.background_video_type || 'gameplay',
-        audio_speed: profile.audio_speed || 1.3,
+
       };
 
       const updatedProfiles = [...profiles, newProfile];
-      
+
       // Update local state immediately for better UX
       setProfiles(updatedProfiles);
 
@@ -158,7 +158,7 @@ export const ChannelProfileProvider = ({ children }: { children: React.ReactNode
     } catch (err) {
       console.error('Error creating profile:', err);
       setError(err instanceof Error ? err.message : 'Unknown error creating profile');
-      
+
       // On error, try to reload profiles from cache
       try {
         const cachedProfiles = await cacheService.getProfiles<ChannelProfile>(user.id, { skipDatabase: true });
@@ -186,13 +186,13 @@ export const ChannelProfileProvider = ({ children }: { children: React.ReactNode
       // Ensure background_video_type is explicitly included in updates
       const updatedProfiles = profiles.map(profile =>
         profile.id === id
-          ? { 
-              ...profile, 
-              ...updates, 
-              background_video_type: updates.background_video_type || profile.background_video_type || 'gameplay',
-              audio_speed: updates.audio_speed !== undefined ? updates.audio_speed : (profile.audio_speed || 1.3),
-              updated_at: new Date().toISOString() 
-            }
+          ? {
+            ...profile,
+            ...updates,
+            background_video_type: updates.background_video_type || profile.background_video_type || 'gameplay',
+
+            updated_at: new Date().toISOString()
+          }
           : profile
       );
 
@@ -204,7 +204,7 @@ export const ChannelProfileProvider = ({ children }: { children: React.ReactNode
     } catch (err) {
       console.error('Error updating profile:', err);
       setError(err instanceof Error ? err.message : 'Unknown error updating profile');
-      
+
       // On error, try to reload profiles from cache
       try {
         const cachedProfiles = await cacheService.getProfiles<ChannelProfile>(user.id, { skipDatabase: true });
@@ -279,7 +279,7 @@ export const ChannelProfileProvider = ({ children }: { children: React.ReactNode
     } catch (err) {
       console.error('Error deleting profile:', err);
       setError(err instanceof Error ? err.message : 'Unknown error deleting profile');
-      
+
       // On error, try to reload profiles from database
       try {
         const freshProfiles = await fetchProfilesFromDatabase(user.id);
@@ -294,7 +294,7 @@ export const ChannelProfileProvider = ({ children }: { children: React.ReactNode
 
   const refreshProfiles = async () => {
     if (!user) return;
-    
+
     setLoading(true);
     setError(null);
 
@@ -318,14 +318,14 @@ export const ChannelProfileProvider = ({ children }: { children: React.ReactNode
   };
 
   return (
-    <ChannelProfileContext.Provider 
-      value={{ 
-        profiles, 
-        loading, 
-        error, 
-        createProfile, 
-        updateProfile, 
-        deleteProfile, 
+    <ChannelProfileContext.Provider
+      value={{
+        profiles,
+        loading,
+        error,
+        createProfile,
+        updateProfile,
+        deleteProfile,
         refreshProfiles,
         clearProfiles
       }}

@@ -1,13 +1,17 @@
+
 import { Button } from "@/components/ui/button";
-import { Type, Upload, Trash2 } from "lucide-react";
+import { Type, Upload, Trash2, Check } from "lucide-react";
 import type { Font } from "./types";
 import { defaultFonts } from "./types";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface FontSettingsProps {
   customFonts: Font[];
   loadingFonts: boolean;
   onFontUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   onDeleteFont: (fontName: string) => Promise<void>;
+  defaultFont?: string;
+  onDefaultFontChange?: (font: string) => void;
 }
 
 export const FontSettings = ({
@@ -15,7 +19,11 @@ export const FontSettings = ({
   loadingFonts,
   onFontUpload,
   onDeleteFont,
+  defaultFont,
+  onDefaultFontChange,
 }: FontSettingsProps) => {
+  const allFonts = [...defaultFonts, ...customFonts];
+
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
@@ -25,14 +33,49 @@ export const FontSettings = ({
         </h1>
       </div>
       <div className="space-y-6">
+        {/* Default Font Selection */}
+        {onDefaultFontChange && (
+          <div className="space-y-4 p-4 rounded-lg bg-[#2A2A2A] border border-white/10">
+            <div className="flex items-center gap-2 mb-2">
+              <Type className="w-5 h-5 text-green-400" />
+              <h4 className="font-medium text-white">Default Font</h4>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm text-muted-foreground">Select Default Font</label>
+              <Select
+                value={defaultFont}
+                onValueChange={onDefaultFontChange}
+              >
+                <SelectTrigger className="bg-[#222222] border-[#3A3A3A]">
+                  <SelectValue placeholder="Select a font" />
+                </SelectTrigger>
+                <SelectContent className="bg-[#222222] border border-[#3A3A3A]">
+                  {allFonts.map((font) => (
+                    <SelectItem
+                      key={font.name}
+                      value={font.name}
+                      className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer"
+                    >
+                      <span style={{ fontFamily: font.family }}>{font.name}</span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                This font will be selected by default when creating new profiles.
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="space-y-4 p-4 rounded-lg bg-[#2A2A2A] border border-white/10">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 mb-2">
               <Type className="w-5 h-5 text-blue-400" />
               <h4 className="font-medium text-white">Custom Fonts</h4>
             </div>
-            <Button 
-              variant="outline" 
+            <Button
+              variant="outline"
               size="sm"
               className="gap-2"
               disabled={loadingFonts}
@@ -61,12 +104,12 @@ export const FontSettings = ({
                 <div className="font-semibold text-white mb-2">Default Fonts</div>
                 <div className="grid gap-2">
                   {defaultFonts.map((font) => (
-                    <div 
+                    <div
                       key={font.name}
                       className="flex items-center justify-between py-1 px-2 rounded hover:bg-white/5"
                     >
                       <span className="text-muted-foreground" style={{ fontFamily: font.family }}>{font.name}</span>
-                      <span className="text-xs text-muted-foreground">System Font</span>
+                      {defaultFont === font.name && <Check className="w-4 h-4 text-green-500" />}
                     </div>
                   ))}
                 </div>
@@ -81,19 +124,22 @@ export const FontSettings = ({
                     </div>
                   ) : (
                     customFonts.map((font) => (
-                      <div 
+                      <div
                         key={font.name}
                         className="flex items-center justify-between py-1 px-2 rounded hover:bg-white/5"
                       >
                         <span className="text-muted-foreground" style={{ fontFamily: font.family }}>{font.name}</span>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6 hover:bg-white/10 hover:text-red-400"
-                          onClick={() => onDeleteFont(font.name)}
-                        >
-                          <Trash2 className="w-4 h-4 text-red-400" />
-                        </Button>
+                        <div className="flex items-center gap-2">
+                          {defaultFont === font.name && <Check className="w-4 h-4 text-green-500" />}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 hover:bg-white/10 hover:text-red-400"
+                            onClick={() => onDeleteFont(font.name)}
+                          >
+                            <Trash2 className="w-4 h-4 text-red-400" />
+                          </Button>
+                        </div>
                       </div>
                     ))
                   )}
@@ -108,4 +154,4 @@ export const FontSettings = ({
       </div>
     </div>
   );
-}; 
+};

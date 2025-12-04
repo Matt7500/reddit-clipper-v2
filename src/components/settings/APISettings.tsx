@@ -1,11 +1,13 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Bot, Mic2, Key, Check } from "lucide-react";
+import { Bot, Mic2, Key, Check, Sparkles } from "lucide-react";
 import type { VoiceModel, APIKeyErrors, EditingKeys } from "./types";
 
 interface APISettingsProps {
+  openrouterModel: string;
   openrouterApiKey: string;
+  openaiApiKey: string;
   elevenlabsApiKey: string;
   elevenlabsVoiceModel: string;
   voiceModels: VoiceModel[];
@@ -14,13 +16,17 @@ interface APISettingsProps {
   editingKeys: EditingKeys;
   isSaving: boolean;
   onOpenRouterKeyChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onOpenAIKeyChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onElevenLabsKeyChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onOpenRouterModelChange: (value: string) => void;
   onElevenLabsVoiceModelChange: (value: string) => void;
   onSaveSettings: () => Promise<void>;
 }
 
 export const APISettings = ({
+  openrouterModel,
   openrouterApiKey,
+  openaiApiKey,
   elevenlabsApiKey,
   elevenlabsVoiceModel,
   voiceModels,
@@ -29,7 +35,9 @@ export const APISettings = ({
   editingKeys,
   isSaving,
   onOpenRouterKeyChange,
+  onOpenAIKeyChange,
   onElevenLabsKeyChange,
+  onOpenRouterModelChange,
   onElevenLabsVoiceModelChange,
   onSaveSettings,
 }: APISettingsProps) => {
@@ -56,7 +64,7 @@ export const APISettings = ({
           <div className="space-y-2">
             <label className="text-sm text-muted-foreground">API Key</label>
             <div className="relative">
-              <Input 
+              <Input
                 type="password"
                 value={openrouterApiKey}
                 onChange={onOpenRouterKeyChange}
@@ -73,6 +81,45 @@ export const APISettings = ({
               <p className="text-xs text-red-500">{apiKeyErrors.openrouter}</p>
             )}
           </div>
+          <div className="space-y-2">
+            <label className="text-sm text-muted-foreground">Model (Optional)</label>
+            <Input
+              type="text"
+              value={openrouterModel}
+              onChange={(e) => onOpenRouterModelChange(e.target.value)}
+              className="bg-[#222222] border-[#3A3A3A]"
+              placeholder="anthropic/claude-3.7-sonnet:thinking"
+            />
+            <p className="text-xs text-muted-foreground">Default: anthropic/claude-3.7-sonnet:thinking</p>
+          </div>
+        </div>
+
+        {/* OpenAI Section */}
+        <div className="space-y-4 p-4 rounded-lg bg-[#2A2A2A] border border-white/10">
+          <div className="flex items-center gap-2 mb-2">
+            <Sparkles className="w-5 h-5 text-green-400" />
+            <h4 className="font-medium text-white">OpenAI Configuration</h4>
+          </div>
+          <div className="space-y-2">
+            <label className="text-sm text-muted-foreground">API Key</label>
+            <div className="relative">
+              <Input
+                type="password"
+                value={openaiApiKey}
+                onChange={onOpenAIKeyChange}
+                className={getInputClassName(apiKeyErrors.openai, !!openaiApiKey)}
+                placeholder="sk-proj-..."
+              />
+              {openaiApiKey && !apiKeyErrors.openai && editingKeys.openai && (
+                <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                  <Check className="w-4 h-4 text-green-500" />
+                </div>
+              )}
+            </div>
+            {apiKeyErrors.openai && (
+              <p className="text-xs text-red-500">{apiKeyErrors.openai}</p>
+            )}
+          </div>
         </div>
 
         {/* ElevenLabs Section */}
@@ -84,7 +131,7 @@ export const APISettings = ({
           <div className="space-y-2">
             <label className="text-sm text-muted-foreground">API Key</label>
             <div className="relative">
-              <Input 
+              <Input
                 type="password"
                 value={elevenlabsApiKey}
                 onChange={onElevenLabsKeyChange}
@@ -103,8 +150,8 @@ export const APISettings = ({
           </div>
           <div className="space-y-2">
             <label className="text-sm text-muted-foreground">Voice Model</label>
-            <Select 
-              value={elevenlabsVoiceModel} 
+            <Select
+              value={elevenlabsVoiceModel}
               onValueChange={onElevenLabsVoiceModelChange}
               disabled={loadingModels || !elevenlabsApiKey}
             >
@@ -115,8 +162,8 @@ export const APISettings = ({
               </SelectTrigger>
               <SelectContent className="bg-[#222222] border border-[#3A3A3A]">
                 {voiceModels.map((model) => (
-                  <SelectItem 
-                    key={model.model_id} 
+                  <SelectItem
+                    key={model.model_id}
                     value={model.model_id}
                     className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer"
                   >
@@ -140,7 +187,7 @@ export const APISettings = ({
           </div>
         </div>
 
-        <Button 
+        <Button
           onClick={onSaveSettings}
           disabled={isSaving || Object.values(apiKeyErrors).some(error => error !== "")}
           className="w-full bg-primary hover:bg-primary/90"
@@ -160,4 +207,4 @@ export const APISettings = ({
       </div>
     </div>
   );
-}; 
+};

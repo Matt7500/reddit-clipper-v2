@@ -1,5 +1,5 @@
 {
-  "extends": "@tsconfig/node18/tsconfig.json",
+  "extends": "./node_modules/@tsconfig/node18/tsconfig.json",
   "include": [
     "env.d.ts",
     "src/**/*",
@@ -10,13 +10,25 @@
     "backend/**/*.ts",
     "backend/remotion/types.d.ts"
   ],
-  "exclude": ["src/**/__tests__/*"],
+  "exclude": [
+    "src/**/__tests__/*"
+  ],
   "compilerOptions": {
+    "target": "ES2020",
+    "lib": [
+      "DOM",
+      "ES2020",
+      "DOM.Iterable"
+    ],
     "composite": true,
+    "module": "ESNext",
     "noEmit": true,
+    "moduleResolution": "bundler",
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": [
+        "./src/*"
+      ]
     },
     "esModuleInterop": true,
     "jsx": "react-jsx"

@@ -1,5 +1,4 @@
 import { idbCache } from './idb';
-import { supabase } from '@/integrations/supabase/client';
 
 export interface CacheOptions {
   skipBrowser?: boolean;
@@ -9,8 +8,6 @@ export interface CacheOptions {
 
 class CacheService {
   private readonly API_URL = import.meta.env.VITE_API_URL || '';
-  private cache: Cache | null = null;
-  private static instance: CacheService;
 
   // Settings Cache Methods
   async getSettings<T>(userId: string, options: CacheOptions = {}): Promise<T | null> {
@@ -23,37 +20,26 @@ class CacheService {
       }
     }
 
-    // Try database directly (skip server cache)
+    // Try local server storage
     if (!options.skipDatabase) {
       try {
-        const { data, error } = await supabase
-          .from('user_settings')
-          .select('*')
-          .eq('user_id', userId)
-          .single();
+        const response = await fetch(`${this.API_URL}/api/user-settings/${userId}`);
 
-        if (error) throw error;
-
-        if (data) {
-          console.log('Retrieved settings from database');
-          const settings = {
-            elevenlabsApiKey: data.elevenlabs_api_key,
-            elevenlabsVoiceModel: data.elevenlabs_voice_model,
-            openaiApiKey: data.openai_api_key,
-            openrouterApiKey: data.openrouter_api_key,
-            openrouterModel: data.openrouter_model,
-            ...data.other_settings,
-          } as T;
-
-          // Update browser cache
-          if (!options.skipBrowser) {
-            await idbCache.set('settings', 'user_settings', settings, userId);
-          }
-
-          return settings;
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
         }
+
+        const settings = await response.json() as T;
+        console.log('Retrieved settings from local server storage');
+
+        // Update browser cache
+        if (!options.skipBrowser) {
+          await idbCache.set('settings', 'user_settings', settings, userId);
+        }
+
+        return settings;
       } catch (error) {
-        console.error('Error fetching from database:', error);
+        console.error('Error fetching from local storage:', error);
       }
     }
 
@@ -66,28 +52,20 @@ class CacheService {
       await idbCache.set('settings', 'user_settings', settings, userId);
     }
 
-    // Update database directly (skip server cache)
+    // Update local server storage
     if (!options.skipDatabase) {
       try {
-        const { error } = await supabase
-          .from('user_settings')
-          .upsert({
-            user_id: userId,
-            elevenlabs_api_key: (settings as any).elevenlabsApiKey,
-            elevenlabs_voice_model: (settings as any).elevenlabsVoiceModel,
-            openai_api_key: (settings as any).openaiApiKey,
-            openrouter_api_key: (settings as any).openrouterApiKey,
-            openrouter_model: (settings as any).openrouterModel,
-            hook_system_prompt: (settings as any).hookSystemPrompt,
-            script_system_prompt: (settings as any).scriptSystemPrompt,
-            updated_at: new Date().toISOString(),
-          }, {
-            onConflict: 'user_id'
-          });
+        const response = await fetch(`${this.API_URL}/api/save-user-settings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId, ...settings })
+        });
 
-        if (error) throw error;
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
       } catch (error) {
-        console.error('Error saving to database:', error);
+        console.error('Error saving to local storage:', error);
         throw error;
       }
     }
@@ -110,29 +88,31 @@ class CacheService {
       }
     }
 
-    // Try database directly (skip server cache)
+    // Try local server storage
     if (!options.skipDatabase) {
       try {
-        const { data, error } = await supabase
-          .from('channel_profiles')
-          .select('*')
-          .eq('user_id', userId);
+        const response = await fetch(`${this.API_URL}/api/channel-profiles/${userId}`);
 
-        if (error) throw error;
-
-        if (data) {
-          console.log('Retrieved profiles from database');
-          const profiles = data as T[];
-
-          // Update browser cache
-          if (!options.skipBrowser) {
-            await idbCache.set('profiles', 'channel_profiles', profiles, userId);
+        if (!response.ok) {
+          if (response.status === 404) {
+            return [];
           }
-
-          return profiles;
+          throw new Error(`HTTP error! status: ${response.status}`);
         }
+
+        const data = await response.json();
+        const profiles = data.profiles as T[];
+
+        console.log('Retrieved profiles from local server storage');
+
+        // Update browser cache
+        if (!options.skipBrowser) {
+          await idbCache.set('profiles', 'channel_profiles', profiles, userId);
+        }
+
+        return profiles;
       } catch (error) {
-        console.error('Error fetching from database:', error);
+        console.error('Error fetching from local storage:', error);
       }
     }
 
@@ -145,48 +125,24 @@ class CacheService {
       await idbCache.set('profiles', 'channel_profiles', profiles, userId);
     }
 
-    // Update database directly (skip server cache)
+    // Update local server storage
     if (!options.skipDatabase) {
       try {
-        // First delete existing profiles
-        await supabase
-          .from('channel_profiles')
-          .delete()
-          .eq('user_id', userId);
+        console.log(`Saving ${profiles.length} profiles to local storage`);
 
-        // Debug: Log profiles before saving
-        console.log('Profiles before saving:', JSON.stringify(profiles, null, 2));
-        
-        // Then insert new profiles
-        const profilesToInsert = profiles.map(profile => {
-          // Debug: Log each profile's background_video_type
-          console.log('Profile background_video_type:', (profile as any).background_video_type);
-          
-          // Ensure all required fields are explicitly included
-          const profileData = {
-            ...profile,
-            user_id: userId,
-            updated_at: new Date().toISOString(),
-            // Ensure background_video_type is explicitly set
-            background_video_type: (profile as any).background_video_type || 'gameplay'
-          };
-          
-          // Debug: Log the final profile data
-          console.log('Final profile data:', JSON.stringify(profileData, null, 2));
-          
-          return profileData;
+        const response = await fetch(`${this.API_URL}/api/save-channel-profiles`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId, profiles })
         });
-        
-        const { error } = await supabase
-          .from('channel_profiles')
-          .insert(profilesToInsert);
 
-        if (error) {
-          console.error('Supabase insert error:', error);
-          throw error;
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
         }
+
+        console.log('Successfully saved profiles to local storage');
       } catch (error) {
-        console.error('Error saving to database:', error);
+        console.error('Error saving to local storage:', error);
         throw error;
       }
     }
@@ -197,49 +153,6 @@ class CacheService {
       await idbCache.delete('profiles', 'channel_profiles', userId);
     }
   }
-
-  // Helper method to update server cache
-  private async updateServerCache(userId: string, data: any): Promise<void> {
-    try {
-      // Determine the correct endpoint based on the data structure
-      const endpoint = data.profiles ? '/api/save-channel-profiles' : '/api/save-user-settings';
-      
-      await fetch(`${this.API_URL}${endpoint}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, ...data })
-      });
-    } catch (error) {
-      console.error('Error updating server cache:', error);
-    }
-  }
-
-  async fetchFromServer<T>(endpoint: string): Promise<T | null> {
-    if (!this.API_URL && !endpoint.startsWith('/')) {
-      console.warn(`fetchFromServer endpoint "${endpoint}" does not start with / and API_URL is empty. Prepending /.`);
-      endpoint = `/${endpoint}`;
-    }
-    const url = endpoint.startsWith('/') ? `${this.API_URL}${endpoint}` : `${this.API_URL}/${endpoint}`; // Ensure endpoint starts with / if API_URL is empty
-    
-    try {
-      console.log(`Fetching from server: ${url}`);
-      const response = await fetch(url, {
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-      
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      
-      const data = await response.json();
-      return data;
-    } catch (error) {
-      console.error('Error fetching from server:', error);
-      return null;
-    }
-  }
 }
 
-export const cacheService = new CacheService(); 
+export const cacheService = new CacheService();

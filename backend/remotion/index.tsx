@@ -35,7 +35,11 @@ const schema = z.object({
     share: z.string().optional()
   }).optional(),
   bucketName: z.string().optional(),
-  bucketRegion: z.string().optional()
+  bucketRegion: z.string().optional(),
+  subtitle_size: z.number().optional(),
+  stroke_size: z.number().optional(),
+  has_background_music: z.boolean().optional(),
+  background_music_volume: z.number().optional()
 });
 
 type Props = z.infer<typeof schema>;
@@ -52,7 +56,11 @@ const defaultProps: Props = {
   scriptAudioDurationInSeconds: 3,
   wordTimings: [],
   totalDurationInFrames: 180,
-  backgroundVideoPath: ""
+  backgroundVideoPath: "",
+  subtitle_size: 100,
+  stroke_size: 15,
+  has_background_music: false,
+  background_music_volume: 0.1
 };
 
 // Register the root component
@@ -80,4 +88,4 @@ const RemotionRoot: React.FC = () => {
   );
 };
 
-registerRoot(RemotionRoot); 
+registerRoot(RemotionRoot);

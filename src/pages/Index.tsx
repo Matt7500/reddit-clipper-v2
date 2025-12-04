@@ -12,6 +12,7 @@ import { MultiChannelScriptModal } from "@/components/video-generation/MultiChan
 import { MultiChannelCompletedDialog } from "@/components/video-generation/MultiChannelCompletedDialog";
 import { CreateProfileDialog } from "@/components/settings/CreateProfileDialog";
 import { useChannelProfiles } from "@/contexts/ChannelProfileContext";
+import { useUserSettings } from "@/contexts/UserSettingsContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { ChannelProfile } from "@/types/channel";
 import type { StyleOption } from "@/components/settings/types";
@@ -21,12 +22,12 @@ const API_URL = import.meta.env.VITE_API_URL;
 
 const Index = () => {
   const [isGenerating, setIsGenerating] = useState(false);
-  
+
   // Only keep the MultiChannelScriptModal state
   const [isMultiChannelScriptModalOpen, setIsMultiChannelScriptModalOpen] = useState(false);
   // State for triggering VideoGallery refresh
   const [galleryRefreshKey, setGalleryRefreshKey] = useState(0);
-  
+
   // State for CreateProfileDialog
   const [isCreateProfileDialogOpen, setIsCreateProfileDialogOpen] = useState(false);
   const [channelImage, setChannelImage] = useState<string | null>(null);
@@ -37,8 +38,9 @@ const Index = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { channels, isLoadingChannels, refreshChannels } = useChannels();
+  const { channels, isLoadingChannels, fetchChannels: refreshChannels } = useChannels();
   const { createProfile } = useChannelProfiles();
+  const { settings } = useUserSettings();
   const {
     isGenerating: isVideoGenerating,
     generationSteps,
@@ -70,25 +72,25 @@ const Index = () => {
     if (!e.target.files || e.target.files.length === 0) {
       return;
     }
-    
+
     const file = e.target.files[0];
     const fileExt = file.name.split('.').pop();
     const fileName = `${Math.random().toString(36).substring(2, 15)}.${fileExt}`;
     const filePath = `${user?.id}/${fileName}`;
-    
+
     try {
       const { error: uploadError, data } = await supabase.storage
         .from('channel-images')
         .upload(filePath, file);
-        
+
       if (uploadError) {
         throw uploadError;
       }
-      
+
       const { data: { publicUrl } } = supabase.storage
         .from('channel-images')
         .getPublicUrl(filePath);
-        
+
       setChannelImage(publicUrl);
     } catch (error: any) {
       toast({
@@ -103,18 +105,21 @@ const Index = () => {
   // Function to handle creating a new channel profile
   const handleCreateProfile = async (data: {
     name: string;
+    nickname?: string;
     image_url: string | null;
     font: string;
     voice_id?: string;
     style: StyleOption;
     has_background_music: boolean;
+    background_music_volume?: number;
     background_video_type: 'gameplay' | 'satisfying';
-    audio_speed: number;
+    hook_animation_type: 'fall' | 'float';
     subtitle_size: number;
     stroke_size: number;
   }) => {
     try {
-      await createProfile(data);
+      // Cast to any to avoid strict type check for created_at/updated_at which are handled by context
+      await createProfile(data as any);
       toast({
         title: "Channel created",
         description: "Your new channel has been created successfully",
@@ -122,7 +127,7 @@ const Index = () => {
       });
       setIsCreateProfileDialogOpen(false);
       setChannelImage(null);
-      
+
       // Refresh the channels list
       await refreshChannels();
     } catch (error: any) {
@@ -168,12 +173,12 @@ const Index = () => {
   const handleGenerateMultiChannel = async (channelScripts: any[]) => {
     setIsMultiChannelScriptModalOpen(false);
     setIsProgressModalOpen(true);
-    
+
     // Filter out any channels with empty scripts
-    const validScripts = channelScripts.filter(cs => 
+    const validScripts = channelScripts.filter(cs =>
       cs.hook.trim() !== "" && cs.script.trim() !== ""
     );
-    
+
     if (validScripts.length === 0) {
       toast({
         title: "No valid content",
@@ -184,7 +189,7 @@ const Index = () => {
       setIsProgressModalOpen(false);
       return;
     }
-    
+
     await generateMultiChannelVideos(validScripts, channels);
   };
 
@@ -268,7 +273,10 @@ const Index = () => {
           console.log('Index: MultiChannelCompletedDialog onOpenChange called with:', open);
           setIsMultiChannelCompletedDialogOpen(open);
         }}
-        videos={completedMultiChannelVideos}
+        videos={completedMultiChannelVideos.map(v => ({
+          ...v,
+          channelImageUrl: v.channelImageUrl || undefined
+        }))}
         apiUrl={API_URL}
       />
 
@@ -286,6 +294,7 @@ const Index = () => {
         customFonts={customFonts}
         voices={voices}
         loadingVoices={loadingVoices}
+        defaultFont={settings?.defaultFont}
       />
     </div>
   );

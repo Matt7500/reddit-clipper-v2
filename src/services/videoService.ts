@@ -43,59 +43,52 @@ export const videoService = {
 
   async getVideos(userId: string, pagination: VideoPagination, sort?: VideoSort) {
     try {
-      // First, get the user's channels
-      const { data: channels, error: channelsError } = await supabase
-        .from('channel_profiles')
-        .select('name, image_url')
-        .eq('user_id', userId);
+      // Fetch videos from local backend
+      const response = await fetch(`http://localhost:3000/api/videos?userId=${userId}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch videos');
+      }
 
-      if (channelsError) throw channelsError;
+      const responseData = await response.json();
 
-      // Then get the videos
-      let query = supabase
-        .from('videos')
-        .select('*', { count: 'exact' })
-        .eq('user_id', userId);
+      let data: Video[] = [];
 
-      // Apply sorting
+      // Handle both array (local backend) and object (Supabase-like) responses
+      if (Array.isArray(responseData)) {
+        data = responseData;
+      } else if (responseData && responseData.data) {
+        data = responseData.data;
+      }
+
+      // Apply client-side pagination and sorting if needed
+      // (The backend currently returns all videos sorted by date, but we can refine this)
+      let processedData = [...data];
+
+      // Apply sorting if provided (though backend does default date sort)
       if (sort) {
-        query = query.order(sort.column, { ascending: sort.ascending });
-      } else {
-        query = query.order('created_at', { ascending: false });
+        processedData.sort((a, b) => {
+          const valA = a[sort.column];
+          const valB = b[sort.column];
+
+          // Handle undefined values safely
+          if (valA === undefined && valB === undefined) return 0;
+          if (valA === undefined) return 1;
+          if (valB === undefined) return -1;
+
+          if (sort.ascending) {
+            return valA > valB ? 1 : -1;
+          } else {
+            return valA < valB ? 1 : -1;
+          }
+        });
       }
 
       // Apply pagination
       const from = pagination.page * pagination.pageSize;
-      const to = from + pagination.pageSize - 1;
-      query = query.range(from, to);
+      const to = from + pagination.pageSize;
+      const paginatedData = processedData.slice(from, to);
 
-      const { data, error, count } = await query;
-
-      if (error) throw error;
-
-      // Process URLs and add channel images
-      const processedData = data?.map(video => {
-        let processedVideo = { ...video };
-
-        // Process thumbnail URL
-        if (video.thumbnail_url && !video.thumbnail_url.startsWith('http')) {
-          const thumbnailPath = video.thumbnail_url.startsWith('/') ? video.thumbnail_url.slice(1) : video.thumbnail_url;
-          const { data: { publicUrl } } = supabase.storage
-            .from('thumbnails')
-            .getPublicUrl(thumbnailPath);
-          processedVideo.thumbnail_url = publicUrl;
-        }
-
-        // Find matching channel and add its image URL
-        const matchingChannel = channels?.find(channel => channel.name === video.channel_name);
-        if (matchingChannel) {
-          processedVideo.channel_image_url = matchingChannel.image_url;
-        }
-
-        return processedVideo;
-      });
-
-      return { data: processedData || [], count };
+      return { data: paginatedData, count: processedData.length };
     } catch (error) {
       console.error('Error fetching videos:', error);
       throw error;
@@ -104,33 +97,13 @@ export const videoService = {
 
   async deleteVideo(videoId: string) {
     try {
-      // Get video data first to get file names
-      const { data: video, error: fetchError } = await supabase
-        .from('videos')
-        .select('video_url, thumbnail_url')
-        .eq('id', videoId)
-        .single();
+      const response = await fetch(`http://localhost:3000/api/videos/${videoId}`, {
+        method: 'DELETE',
+      });
 
-      if (fetchError) throw fetchError;
-
-      // Delete from storage
-      if (video) {
-        const videoFileName = video.video_url.split('/').pop();
-        const thumbnailFileName = video.thumbnail_url.split('/').pop();
-
-        await supabase.storage.from('videos').remove([videoFileName]);
-        if (thumbnailFileName) {
-          await supabase.storage.from('thumbnails').remove([thumbnailFileName]);
-        }
+      if (!response.ok) {
+        throw new Error('Failed to delete video');
       }
-
-      // Delete from database
-      const { error: deleteError } = await supabase
-        .from('videos')
-        .delete()
-        .eq('id', videoId);
-
-      if (deleteError) throw deleteError;
     } catch (error) {
       console.error('Error deleting video:', error);
       throw error;
@@ -138,12 +111,7 @@ export const videoService = {
   },
 
   async incrementViews(videoId: string) {
-    try {
-      const { error } = await supabase.rpc('increment_video_views', { video_id: videoId });
-      if (error) throw error;
-    } catch (error) {
-      console.error('Error incrementing views:', error);
-      throw error;
-    }
+    // No-op for local storage for now
+    console.log('Increment views for:', videoId);
   }
-}; 
+};

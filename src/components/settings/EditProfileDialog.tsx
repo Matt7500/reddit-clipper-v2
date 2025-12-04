@@ -40,7 +40,7 @@ export const EditProfileDialog = ({
   const allFonts = [...defaultFonts, ...customFonts];
   const [subtitleSizeInput, setSubtitleSizeInput] = useState<string>("");
   const [strokeSizeInput, setStrokeSizeInput] = useState<string>("");
-  const [invalidInputs, setInvalidInputs] = useState<{[key: string]: boolean}>({
+  const [invalidInputs, setInvalidInputs] = useState<{ [key: string]: boolean }>({
     subtitleSize: false,
     strokeSize: false
   });
@@ -50,7 +50,7 @@ export const EditProfileDialog = ({
     if (isOpen) {
       // Only set default tab when dialog first opens, not on every state change
       // Don't reset the tab if it's already set to something other than "basic"
-      
+
       // Ensure subtitle_size and stroke_size have default values
       if (editingProfile && (editingProfile.subtitle_size === undefined || editingProfile.subtitle_size === null)) {
         onEditingProfileChange({
@@ -58,22 +58,15 @@ export const EditProfileDialog = ({
           subtitle_size: 64
         });
       }
-      
+
       if (editingProfile && (editingProfile.stroke_size === undefined || editingProfile.stroke_size === null)) {
         onEditingProfileChange({
           ...editingProfile,
           stroke_size: 8
         });
       }
-
-      if (editingProfile && (editingProfile.audio_speed === undefined || editingProfile.audio_speed === null)) {
-        onEditingProfileChange({
-          ...editingProfile,
-          audio_speed: 1.3
-        });
-      }
     }
-  }, [isOpen, editingProfile, onEditingProfileChange]);
+  }, [isOpen]);
 
   // Initialize input fields when profile changes
   useEffect(() => {
@@ -92,9 +85,9 @@ export const EditProfileDialog = ({
           <DialogTitle>Edit Channel Profile</DialogTitle>
         </DialogHeader>
 
-        <Tabs 
-          value={activeTab} 
-          onValueChange={setActiveTab} 
+        <Tabs
+          value={activeTab}
+          onValueChange={setActiveTab}
           className="flex-1 flex flex-col"
         >
           <TabsList className="grid grid-cols-3 bg-[#2A2A2A] h-[72px]">
@@ -127,16 +120,16 @@ export const EditProfileDialog = ({
                   <div className="flex items-center gap-4">
                     {channelImage && (
                       <div className="w-16 h-16 rounded-full overflow-hidden border border-white/10">
-                        <img 
-                          src={channelImage} 
-                          alt="Channel" 
+                        <img
+                          src={channelImage}
+                          alt="Channel"
                           className="w-full h-full object-cover"
                         />
                       </div>
                     )}
                     <div className="flex-1">
                       <label className="cursor-pointer">
-                        <Input 
+                        <Input
                           type="file"
                           accept="image/*"
                           className="hidden"
@@ -153,7 +146,7 @@ export const EditProfileDialog = ({
                 <div className="flex gap-4">
                   <div className="flex-1 space-y-2">
                     <label className="text-sm text-muted-foreground">Channel Name</label>
-                    <Input 
+                    <Input
                       type="text"
                       placeholder="Enter your channel name"
                       value={editingProfile.name}
@@ -163,14 +156,14 @@ export const EditProfileDialog = ({
                   </div>
                   <div className="flex-1 space-y-2">
                     <label className="text-sm text-muted-foreground">Nickname (Optional)</label>
-                    <Input 
+                    <Input
                       type="text"
                       placeholder="Display name"
                       value={editingProfile.nickname || ""}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => 
-                        onEditingProfileChange({ 
-                          ...editingProfile, 
-                          nickname: e.target.value.slice(0, 32) || undefined 
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                        onEditingProfileChange({
+                          ...editingProfile,
+                          nickname: e.target.value.slice(0, 32) || undefined
                         })
                       }
                       onBlur={(e: React.FocusEvent<HTMLInputElement>) => {
@@ -186,32 +179,6 @@ export const EditProfileDialog = ({
                     />
                   </div>
                 </div>
-                <div className="space-y-2">
-                  <label className="text-sm text-muted-foreground">Audio Speed</label>
-                  <div className="space-y-3">
-                    <div className="flex justify-between items-center">
-                      <span className="text-xs text-muted-foreground">Slower</span>
-                      <span className="text-sm text-white font-medium">{(editingProfile.audio_speed || 1.3).toFixed(1)}x</span>
-                      <span className="text-xs text-muted-foreground">Faster</span>
-                    </div>
-                    <Slider 
-                      value={[editingProfile.audio_speed || 1.3]}
-                      min={1.0}
-                      max={2.0}
-                      step={0.1}
-                      onValueChange={(value) => {
-                        onEditingProfileChange({ 
-                          ...editingProfile, 
-                          audio_speed: value[0] 
-                        });
-                      }}
-                      className="w-full"
-                    />
-                    <p className="text-xs text-muted-foreground text-center">
-                      Adjusts the speed of both intro and main audio
-                    </p>
-                  </div>
-                </div>
               </div>
             </TabsContent>
 
@@ -220,21 +187,21 @@ export const EditProfileDialog = ({
                 <h3 className="font-medium text-white">Appearance</h3>
                 <div className="space-y-2">
                   <label className="text-sm text-muted-foreground">Font</label>
-                  <Select 
-                    value={editingProfile.font} 
+                  <Select
+                    value={editingProfile.font}
                     onValueChange={(value: string) => onEditingProfileChange({ ...editingProfile, font: value })}
                   >
                     <SelectTrigger className="bg-[#2A2A2A] border-[#3A3A3A]">
                       <SelectValue placeholder="Select a font">
-                        <span style={{ 
-                          fontFamily: allFonts.find(f => f.name === editingProfile.font)?.family 
+                        <span style={{
+                          fontFamily: allFonts.find(f => f.name === editingProfile.font)?.family
                         }}>
                           {editingProfile.font}
                         </span>
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent className="bg-[#222222] border border-[#3A3A3A]">
-                      <SelectItem 
+                      <SelectItem
                         value="default-fonts-header"
                         className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer font-semibold"
                         disabled
@@ -242,8 +209,8 @@ export const EditProfileDialog = ({
                         Default Fonts
                       </SelectItem>
                       {defaultFonts.map((font: Font) => (
-                        <SelectItem 
-                          key={font.name} 
+                        <SelectItem
+                          key={font.name}
                           value={font.name}
                           className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer"
                           style={{ fontFamily: font.family }}
@@ -253,7 +220,7 @@ export const EditProfileDialog = ({
                       ))}
                       {customFonts.length > 0 && (
                         <>
-                          <SelectItem 
+                          <SelectItem
                             value="custom-fonts-header"
                             className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer font-semibold mt-2"
                             disabled
@@ -261,8 +228,8 @@ export const EditProfileDialog = ({
                             Custom Fonts
                           </SelectItem>
                           {customFonts.map((font) => (
-                            <SelectItem 
-                              key={font.name} 
+                            <SelectItem
+                              key={font.name}
                               value={font.name}
                               className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer"
                               style={{ fontFamily: font.family }}
@@ -278,21 +245,18 @@ export const EditProfileDialog = ({
                 <div className="flex gap-4">
                   <div className="flex-1 space-y-2">
                     <label className="text-sm text-muted-foreground">Subtitle Text Size</label>
-                    <Input 
+                    <Input
                       type="text"
                       placeholder="Enter subtitle text size"
                       value={subtitleSizeInput}
                       onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                        // Allow typing by updating the string state
                         setSubtitleSizeInput(e.target.value);
-                        // Mark as invalid if not a number
                         setInvalidInputs({
                           ...invalidInputs,
                           subtitleSize: isNaN(Number(e.target.value))
                         });
                       }}
                       onBlur={() => {
-                        // Convert to number and apply constraints only when focus is lost
                         const parsed = parseInt(subtitleSizeInput);
                         const newSize = isNaN(parsed) ? 64 : Math.max(0, parsed);
                         setSubtitleSizeInput(newSize.toString());
@@ -313,21 +277,18 @@ export const EditProfileDialog = ({
                   </div>
                   <div className="flex-1 space-y-2">
                     <label className="text-sm text-muted-foreground">Subtitle Outline Size</label>
-                    <Input 
+                    <Input
                       type="text"
                       placeholder="Enter stroke size"
                       value={strokeSizeInput}
                       onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                        // Allow typing by updating the string state
                         setStrokeSizeInput(e.target.value);
-                        // Mark as invalid if not a number
                         setInvalidInputs({
                           ...invalidInputs,
                           strokeSize: isNaN(Number(e.target.value))
                         });
                       }}
                       onBlur={() => {
-                        // Convert to number and apply constraints only when focus is lost
                         const parsed = parseInt(strokeSizeInput);
                         const newSize = isNaN(parsed) ? 8 : Math.max(0, parsed);
                         setStrokeSizeInput(newSize.toString());
@@ -350,8 +311,8 @@ export const EditProfileDialog = ({
                 <div className="flex gap-4">
                   <div className="flex-1 space-y-2">
                     <label className="text-sm text-muted-foreground">Subtitle Style</label>
-                    <Select 
-                      value={editingProfile.style || 'single'} 
+                    <Select
+                      value={editingProfile.style || 'single'}
                       onValueChange={(value: StyleOption) => onEditingProfileChange({ ...editingProfile, style: value })}
                     >
                       <SelectTrigger className="bg-[#2A2A2A] border-[#3A3A3A]">
@@ -359,8 +320,8 @@ export const EditProfileDialog = ({
                       </SelectTrigger>
                       <SelectContent className="bg-[#222222] border border-[#3A3A3A]">
                         {styles.map((style: { value: StyleOption; label: string }) => (
-                          <SelectItem 
-                            key={style.value} 
+                          <SelectItem
+                            key={style.value}
                             value={style.value}
                             className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer"
                           >
@@ -372,8 +333,8 @@ export const EditProfileDialog = ({
                   </div>
                   <div className="flex-1 space-y-2">
                     <label className="text-sm text-muted-foreground">Background Video</label>
-                    <Select 
-                      value={editingProfile.background_video_type || 'gameplay'} 
+                    <Select
+                      value={editingProfile.background_video_type || 'gameplay'}
                       onValueChange={(value: BackgroundVideoType) => {
                         console.log('Background video type changed to:', value);
                         onEditingProfileChange({ ...editingProfile, background_video_type: value });
@@ -384,8 +345,8 @@ export const EditProfileDialog = ({
                       </SelectTrigger>
                       <SelectContent className="bg-[#222222] border border-[#3A3A3A]">
                         {backgroundVideoTypes.map((type) => (
-                          <SelectItem 
-                            key={type.value} 
+                          <SelectItem
+                            key={type.value}
                             value={type.value}
                             className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer"
                           >
@@ -398,8 +359,8 @@ export const EditProfileDialog = ({
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm text-muted-foreground">Hook Animation</label>
-                  <Select 
-                    value={editingProfile.hook_animation_type || 'fall'} 
+                  <Select
+                    value={editingProfile.hook_animation_type || 'fall'}
                     onValueChange={(value: HookAnimationType) => {
                       onEditingProfileChange({ ...editingProfile, hook_animation_type: value });
                     }}
@@ -409,8 +370,8 @@ export const EditProfileDialog = ({
                     </SelectTrigger>
                     <SelectContent className="bg-[#222222] border border-[#3A3A3A]">
                       {hookAnimationTypes.map((type) => (
-                        <SelectItem 
-                          key={type.value} 
+                        <SelectItem
+                          key={type.value}
                           value={type.value}
                           className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer"
                         >
@@ -429,8 +390,8 @@ export const EditProfileDialog = ({
                   <h3 className="font-medium text-white">Voice Settings</h3>
                   <div className="space-y-2">
                     <label className="text-sm text-muted-foreground">Voice</label>
-                    <Select 
-                      value={editingProfile.voice_id || ""} 
+                    <Select
+                      value={editingProfile.voice_id || ""}
                       onValueChange={(value: string) => onEditingProfileChange({ ...editingProfile, voice_id: value })}
                     >
                       <SelectTrigger className="bg-[#2A2A2A] border-[#3A3A3A]">
@@ -440,8 +401,8 @@ export const EditProfileDialog = ({
                       </SelectTrigger>
                       <SelectContent className="bg-[#222222] border border-[#3A3A3A]">
                         {voices.map((voice) => (
-                          <SelectItem 
-                            key={voice.voice_id} 
+                          <SelectItem
+                            key={voice.voice_id}
                             value={voice.voice_id}
                             className="text-white hover:bg-[#2A2A2A] focus:bg-[#2A2A2A] cursor-pointer"
                           >
@@ -450,18 +411,6 @@ export const EditProfileDialog = ({
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
-                  
-                  <div className="flex items-center justify-between space-x-2">
-                    <div className="space-y-0.5">
-                      <label className="text-sm text-white">Pitch Up</label>
-                      <p className="text-xs text-muted-foreground">Increase the pitch of the voice</p>
-                    </div>
-                    <Switch
-                      checked={editingProfile.pitch_up || false}
-                      onCheckedChange={(checked) => onEditingProfileChange({ ...editingProfile, pitch_up: checked })}
-                      className="data-[state=checked]:bg-primary"
-                    />
                   </div>
                 </div>
 
@@ -474,12 +423,12 @@ export const EditProfileDialog = ({
                     </div>
                     <Switch
                       checked={editingProfile.has_background_music}
-                      onCheckedChange={(checked: boolean) => 
+                      onCheckedChange={(checked: boolean) =>
                         onEditingProfileChange({ ...editingProfile, has_background_music: checked })
                       }
                     />
                   </div>
-                  
+
                   {editingProfile.has_background_music && (
                     <div className="space-y-3 pt-2">
                       <div className="flex justify-between items-center">
@@ -488,14 +437,14 @@ export const EditProfileDialog = ({
                           {Math.round((editingProfile.background_music_volume || 0.015) * 100)}%
                         </span>
                       </div>
-                      <Slider 
-                        defaultValue={[(editingProfile.background_music_volume || 0.015) * 100]}
+                      <Slider
+                        value={[(editingProfile.background_music_volume || 0.015) * 100]}
                         max={100}
                         step={1}
                         onValueChange={(value) => {
-                          onEditingProfileChange({ 
-                            ...editingProfile, 
-                            background_music_volume: value[0] / 100 
+                          onEditingProfileChange({
+                            ...editingProfile,
+                            background_music_volume: value[0] / 100
                           });
                         }}
                       />
@@ -518,4 +467,4 @@ export const EditProfileDialog = ({
       </DialogContent>
     </Dialog>
   );
-}; 
+};
