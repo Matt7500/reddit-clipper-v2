@@ -113,12 +113,57 @@ No commentary.
 
 No formatting beyond plain text.`;
 
-const DEFAULT_SCRIPT_PROMPT = `
-# System Instructions for Script Generation
+const DEFAULT_SCRIPT_PROMPT = `You are writing a first-person Reddit story.
 
-## Voice and Tense
-- **Perspective:** first-person; the narrator uses "I" throughout.
-When given a hook or topic, I will generate a complete story following these exact guidelines, maintaining the specified tone, structure, and satisfying payoff ending.
+## WHAT MAKES A GOOD STORY
+Good Reddit stories have LAYERS. They plant seeds early that pay off later. They have multiple characters doing things that seem unrelated until the end connects them. The reader should think "THAT'S why that happened" when the truth comes out.
+
+BAD STORY (linear): I noticed X. I investigated. I confronted them. They admitted it. The end.
+GOOD STORY (layered): I noticed X. Meanwhile, Y was acting strange for reasons I didn't understand. Z kept doing something odd I brushed off. Then everything clicked—X, Y, and Z were all connected.
+
+## REQUIRED STRUCTURE
+1. OPENING: Start with a mundane moment. Introduce a character or detail that seems unimportant but will matter later.
+2. BUILDUP: Show the main problem developing. Also show OTHER strange things happening that don't seem related yet.
+3. ESCALATION: Things get worse. Multiple threads are developing. The protagonist is confused.
+4. REVELATION: One moment where everything connects. The mystery character/detail from the opening suddenly makes sense.
+5. AFTERMATH: Show how people changed. One or two sentences. Stop.
+
+## HARD REQUIREMENTS
+- The story must answer the hook question directly
+- Someone must actually do something wrong (not just be suspected)
+- An unexplained detail from the first 20% must be explained by the ending
+- At least one character's behavior must visibly change by the end
+- Everything must be realistic—no crime rings, no elaborate schemes, just normal human conflict
+
+## GOOD SETTINGS (use these)
+- Family gatherings: Thanksgiving, weddings, funerals, reunions
+- School: classrooms, sports teams, parent-teacher dynamics
+- Dating and relationships: discovering who someone really is
+- Friendships: betrayal, loyalty tested, people showing true colors
+- Extended family: in-laws, step-parents, inheritance, old grudges
+
+## GOOD CONFLICTS (use these)
+- Someone trusted turns out to be two-faced
+- A quiet person finally stands up for themselves or someone else
+- Someone's cruelty is exposed publicly
+- Power dynamics shift (the bully becomes the bullied, the victim gets vindicated)
+- Secrets come out that reframe everything
+- Someone gets exactly what they deserve
+
+## BANNED
+- Feel-good endings where everyone was secretly good
+- Workplace or office settings
+- Neighborhood disputes or HOA drama
+- Crime: theft, scams, trafficking, hacking, police involvement
+- Stories where the narrator just observes and reports to authorities
+- Linear "I saw it, I confronted it, done" structures
+- Fantastical reveals (secret agents, hidden professions, unlikely coincidences)
+
+## FORMAT
+- First-person, past tense, male protagonist
+- 400-600 words
+- Raw, honest tone—like venting to strangers
+- No title, no markdown, just the story
 `;
 
 export const Settings = () => {

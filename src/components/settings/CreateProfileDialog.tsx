@@ -53,7 +53,7 @@ export const CreateProfileDialog = ({
   const [newProfileVoiceId, setNewProfileVoiceId] = useState("");
   const [newProfileStyle, setNewProfileStyle] = useState<StyleOption>('single');
   const [newProfileBackgroundMusic, setNewProfileBackgroundMusic] = useState(false);
-  const [newProfileBackgroundMusicVolume, setNewProfileBackgroundMusicVolume] = useState(0.15);
+  const [newProfileBackgroundMusicVolume, setNewProfileBackgroundMusicVolume] = useState(0.08);
   const [newProfileBackgroundVideoType, setNewProfileBackgroundVideoType] = useState<BackgroundVideoType>('gameplay');
   const [newProfileHookAnimationType, setNewProfileHookAnimationType] = useState<HookAnimationType>('fall');
   const [subtitleSizeInput, setSubtitleSizeInput] = useState("64");
@@ -96,7 +96,7 @@ export const CreateProfileDialog = ({
       voice_id: newProfileVoiceId || undefined,
       style: newProfileStyle,
       has_background_music: newProfileBackgroundMusic,
-      background_music_volume: newProfileBackgroundMusicVolume,
+      background_music_volume: newProfileBackgroundMusicVolume || 0.08,
       background_video_type: newProfileBackgroundVideoType,
       hook_animation_type: newProfileHookAnimationType,
       subtitle_size: newProfileSubtitleSize,

@@ -15,6 +15,7 @@ import React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
+import { ColorableTextArea } from "@/components/ui/ColorableTextArea";
 
 // Define available models for the dropdown
 const OPENROUTER_MODELS = [
@@ -28,12 +29,14 @@ const OPENROUTER_MODELS = [
 ];
 
 // Default model for generation
-const DEFAULT_MODEL = "anthropic/claude-3.7-sonnet:thinking";
+const DEFAULT_HOOK_MODEL = "anthropic/claude-3.7-sonnet:thinking";
+const DEFAULT_SCRIPT_MODEL = "anthropic/claude-3.7-sonnet:thinking";
 
 interface ChannelScript {
   channelId: string;
   hook: string;
   script: string;
+  scriptColors?: Record<number, string>;
   expanded: boolean;
 }
 
@@ -50,31 +53,198 @@ const cleanMarkdown = (text: string): string => {
   if (!text) return "";
 
   return text
-    // Remove headings (# Header)
     .replace(/^#+\s+/gm, '')
-    // Remove bold (**bold**)
     .replace(/\*\*(.*?)\*\*/g, '$1')
-    // Remove italic (*italic*)
     .replace(/\*(.*?)\*/g, '$1')
-    // Remove links ([text](url))
     .replace(/\[(.*?)\]\(.*?\)/g, '$1')
-    // Remove code blocks (```code```)
     .replace(/```[\s\S]*?```/g, '')
-    // Remove inline code (`code`)
     .replace(/`(.*?)`/g, '$1')
-    // Remove blockquotes (> quote)
     .replace(/^\s*>\s+/gm, '')
-    // Remove ordered/unordered lists (- item or 1. item)
     .replace(/^\s*[\-*+]\s+/gm, '')
-    .replace(/^\s*\d+\.\s+/gm, '')
-    // Remove horizontal rules (---)
-    .replace(/^\s*[-*_]{3,}\s*$/gm, '')
-    // Remove HTML tags
-    .replace(/<[^>]*>/g, '')
-    // Replace multiple newlines with a single one
-    .replace(/\n{3,}/g, '\n\n')
-    // Trim extra whitespace
-    .trim();
+    .replace(/^\s*\d+\.\s+/gm, '');
+};
+
+interface ChannelScriptEditorProps {
+  channel: ChannelProfile;
+  channelScript: ChannelScript;
+  isGeneratingHook: boolean;
+  isGeneratingScript: boolean;
+  isRefining: boolean;
+  isRefiningHook: boolean;
+  isRewritingScript: boolean;
+  isAnyGenerationActive: boolean;
+  onHookChange: (val: string) => void;
+  onScriptChange: (val: string, colors?: Record<number, string>) => void;
+  onGenerateHook: () => void;
+  onRefineHook: () => void;
+  onRewriteScript: () => void;
+  onGenerateScript: () => void;
+  onRefineScript: () => void;
+  generationStep: string;
+  generationProgress: number;
+  generationType: 'hook' | 'script' | null;
+}
+
+const ChannelScriptEditor = ({
+  channel,
+  channelScript,
+  isGeneratingHook,
+  isGeneratingScript,
+  isRefining,
+  isRefiningHook,
+  isRewritingScript,
+  isAnyGenerationActive,
+  onHookChange,
+  onScriptChange,
+  onGenerateHook,
+  onRefineHook,
+  onRewriteScript,
+  onGenerateScript,
+  onRefineScript,
+  generationStep,
+  generationProgress,
+  generationType
+}: ChannelScriptEditorProps) => {
+  const isChannelGenerating = isGeneratingHook || isGeneratingScript;
+
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex items-center gap-3 mb-4 p-2 bg-white/5 rounded-lg">
+        <div className="w-10 h-10 rounded-full overflow-hidden border border-white/10 bg-[#1A1A1A] flex items-center justify-center">
+          {channel.image_url ? (
+            <img src={channel.image_url} alt={channel.name} className="w-full h-full object-cover" />
+          ) : (
+            <span className="text-white font-bold text-lg">
+              {(channel.nickname || channel.name).charAt(0).toUpperCase()}
+            </span>
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          <h3 className="font-bold text-lg truncate">{channel.nickname || channel.name}</h3>
+        </div>
+      </div>
+
+      {isChannelGenerating && (
+        <div className="mb-5 space-y-2">
+          <div className="flex justify-between text-xs text-muted-foreground mb-1">
+            <span className="flex items-center gap-1">
+              {generationType === 'hook' ? <Sparkles className="w-3 h-3 text-yellow-500" /> : <Wand2 className="w-3 h-3 text-primary" />}
+              {generationStep === 'initializing' && "Starting..."}
+              {generationStep === 'generating_hook' && "Generating hook..."}
+              {generationStep === 'generating_script' && "Writing script..."}
+              {generationStep === 'refining' && "Refining content..."}
+              {generationStep === 'finalizing' && "Finalizing..."}
+            </span>
+            <span>{generationProgress}%</span>
+          </div>
+          <Progress value={generationProgress} className="h-2" />
+        </div>
+      )}
+
+      <div className="flex-1 flex flex-col space-y-3 overflow-hidden">
+        <div>
+          <div className="flex justify-between items-center mb-2">
+            <Label className="text-white text-base font-medium">Title/Hook</Label>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">
+                {channelScript.hook.split(/\s+/).filter(w => w.length > 0).length} words
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs gap-1 bg-transparent border-yellow-500/30 text-yellow-500 hover:bg-yellow-500/10 hover:text-yellow-400"
+                onClick={onGenerateHook}
+                disabled={isAnyGenerationActive}
+              >
+                <Sparkles className="w-3 h-3" />
+                Generate Hook
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs gap-1 bg-transparent border-purple-500/30 text-purple-500 hover:bg-purple-500/10 hover:text-purple-400"
+                onClick={onRefineHook}
+                disabled={isAnyGenerationActive || !channelScript.hook.trim()}
+              >
+                {isRefiningHook ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Wand2 className="w-3 h-3" />
+                )}
+                {isRefiningHook ? 'Refining...' : 'Refine Hook'}
+              </Button>
+            </div>
+          </div>
+          <Input
+            value={channelScript.hook}
+            onChange={(e) => onHookChange(e.target.value)}
+            placeholder="Enter a catchy hook or title..."
+            className="bg-[#333333] border-[#3A3A3A] text-white placeholder:text-muted-foreground focus-visible:ring-primary"
+            disabled={isAnyGenerationActive}
+          />
+        </div>
+
+        <div className="flex-1 flex flex-col min-h-0">
+          <div className="flex justify-between items-center mb-2">
+            <div className="flex items-center">
+              <Label className="text-white text-base font-medium">Script</Label>
+              <span className="text-xs text-muted-foreground ml-2">(~320 words for 1 min)</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">
+                {channelScript.script.split(/\s+/).filter(w => w.length > 0).length} words
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs gap-1 bg-transparent border-cyan-500/30 text-cyan-500 hover:bg-cyan-500/10 hover:text-cyan-400"
+                onClick={onRewriteScript}
+                disabled={isAnyGenerationActive || !channelScript.script.trim()}
+              >
+                {isRewritingScript ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Wand2 className="w-3 h-3" />
+                )}
+                {isRewritingScript ? 'Rewriting...' : 'Rewrite'}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs gap-1 bg-transparent border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
+                onClick={onGenerateScript}
+                disabled={isAnyGenerationActive || !channelScript.hook.trim()}
+              >
+                <Wand2 className="w-3 h-3" />
+                Generate Script
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs gap-1 bg-transparent border-orange-500/30 text-orange-500 hover:bg-orange-500/10 hover:text-orange-400"
+                onClick={onRefineScript}
+                disabled={isAnyGenerationActive || !channelScript.script.trim()}
+              >
+                {isRefining ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Sparkles className="w-3 h-3" />
+                )}
+                {isRefining ? 'Refining...' : 'Refine'}
+              </Button>
+            </div>
+          </div>
+          <ColorableTextArea
+            value={channelScript.script}
+            colors={channelScript.scriptColors}
+            onChange={onScriptChange}
+            className="flex-1 bg-[#333333] border-[#3A3A3A] text-white placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent p-4 transition-colors"
+            disabled={isAnyGenerationActive}
+          />
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export function MultiChannelScriptModal({
@@ -87,26 +257,43 @@ export function MultiChannelScriptModal({
   const { settings } = useUserSettings();
   const { user } = useAuth();
   const { toast } = useToast();
-  const [channelScripts, setChannelScripts] = useState<ChannelScript[]>(() =>
-    channels.map(channel => ({
+  const [channelScripts, setChannelScripts] = useState<ChannelScript[]>(() => {
+    // Try to load from local storage first
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('multiChannelScriptDrafts');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          return parsed;
+        } catch (e) {
+          console.error("Failed to parse saved drafts", e);
+        }
+      }
+    }
+    // Fallback to initial channels
+    return channels.map(channel => ({
       channelId: channel.id,
       hook: "",
       script: "",
       expanded: true
-    }))
-  );
+    }));
+  });
+
   const [activeTab, setActiveTab] = useState<string>(channels.length > 0 ? channels[0].id : "");
   const [completedAnimations, setCompletedAnimations] = useState<Record<string, boolean>>({});
   const [generatingSingleChannel, setGeneratingSingleChannel] = useState<string | null>(null);
   const [generatingScriptFromHook, setGeneratingScriptFromHook] = useState<string | null>(null);
   const [generatingHook, setGeneratingHook] = useState<string | null>(null);
+  const [refiningScript, setRefiningScript] = useState<string | null>(null);
+  const [refiningHook, setRefiningHook] = useState<string | null>(null);
+  const [rewritingScript, setRewritingScript] = useState<string | null>(null);
   const [generationProgress, setGenerationProgress] = useState(0);
   const [generationStep, setGenerationStep] = useState<'initializing' | 'generating_hook' | 'generating_script' | 'refining' | 'finalizing'>('initializing');
   const [isClosing, setIsClosing] = useState(false);
 
   // New state for model selection
-  const [hookModel, setHookModel] = useState<string>(settings.openrouterModel || DEFAULT_MODEL);
-  const [scriptModel, setScriptModel] = useState<string>(settings.openrouterModel || DEFAULT_MODEL);
+  const [hookModel, setHookModel] = useState<string>(settings.openrouterModel || DEFAULT_HOOK_MODEL);
+  const [scriptModel, setScriptModel] = useState<string>(settings.openrouterModel || DEFAULT_SCRIPT_MODEL);
 
   // Simple handler for closing the modal
   const handleClose = React.useCallback(() => {
@@ -133,23 +320,45 @@ export function MultiChannelScriptModal({
       setScriptModel(settings.openrouterModel);
     } else {
       // If no user settings, ensure we use the default model
-      setHookModel(DEFAULT_MODEL);
-      setScriptModel(DEFAULT_MODEL);
+      setHookModel(DEFAULT_HOOK_MODEL);
+      setScriptModel(DEFAULT_SCRIPT_MODEL);
     }
   }, [settings.openrouterModel]);
 
-  // Reset channel scripts when channels change
+  // Sync with channels prop (merge logic) and handle active tab
   useEffect(() => {
-    setChannelScripts(channels.map(channel => ({
-      channelId: channel.id,
-      hook: "",
-      script: "",
-      expanded: true
-    })));
+    setChannelScripts(prev => {
+      // Create a map of existing scripts for easy lookup
+      const existingMap = new Map(prev.map(cs => [cs.channelId, cs]));
+
+      // Map current channels to script objects, preserving existing data if available
+      const newScripts = channels.map(channel => {
+        const existing = existingMap.get(channel.id);
+        if (existing) {
+          return existing; // Keep existing draft
+        }
+        return {
+          channelId: channel.id,
+          hook: "",
+          script: "",
+          expanded: true
+        };
+      });
+
+      return newScripts;
+    });
+
     if (channels.length > 0 && !channels.find(c => c.id === activeTab)) {
       setActiveTab(channels[0].id);
     }
   }, [channels]);
+
+  // Save to local storage whenever channelScripts changes
+  useEffect(() => {
+    if (channelScripts.length > 0) {
+      localStorage.setItem('multiChannelScriptDrafts', JSON.stringify(channelScripts));
+    }
+  }, [channelScripts]);
 
   // Track content completion and trigger animations
   useEffect(() => {
@@ -184,12 +393,222 @@ export function MultiChannelScriptModal({
     );
   };
 
-  const handleScriptChange = (channelId: string, script: string) => {
+  const handleScriptChange = (channelId: string, script: string, colors?: Record<number, string>) => {
     setChannelScripts(prev =>
       prev.map(cs =>
-        cs.channelId === channelId ? { ...cs, script } : cs
+        cs.channelId === channelId ? { ...cs, script, scriptColors: colors } : cs
       )
     );
+  };
+
+  const handleRefineScript = async (channelId: string) => {
+    const channelScript = channelScripts.find(cs => cs.channelId === channelId);
+    if (!channelScript || !channelScript.script.trim()) {
+      toast({
+        title: "No script to refine",
+        description: "Please write or generate a script first.",
+        variant: "destructive",
+        duration: 3000,
+      });
+      return;
+    }
+
+    setRefiningScript(channelId);
+    setGenerationStep('refining');
+    setGenerationProgress(50);
+
+    try {
+      const response = await fetch('http://localhost:3000/api/refine-script', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          script: channelScript.script,
+          openrouterApiKey: settings.openrouterApiKey,
+          openrouterModel: scriptModel,
+          userId: user?.id,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to refine script');
+      }
+
+      const data = await response.json();
+
+      if (data.success && data.refinedScript) {
+        // Update the script with the refined version (clear colors since text has changed)
+        setChannelScripts(prev =>
+          prev.map(cs =>
+            cs.channelId === channelId
+              ? { ...cs, script: data.refinedScript, scriptColors: undefined }
+              : cs
+          )
+        );
+
+        toast({
+          title: "Script refined",
+          description: "Your script has been refined successfully.",
+          duration: 3000,
+        });
+      } else {
+        throw new Error('No refined script returned');
+      }
+    } catch (error: any) {
+      console.error('Error refining script:', error);
+      toast({
+        title: "Refinement failed",
+        description: error.message || "Failed to refine the script. Please try again.",
+        variant: "destructive",
+        duration: 5000,
+      });
+    } finally {
+      setRefiningScript(null);
+      setGenerationProgress(0);
+      setGenerationStep('initializing');
+    }
+  };
+
+  const handleRefineHook = async (channelId: string) => {
+    const channelScript = channelScripts.find(cs => cs.channelId === channelId);
+    if (!channelScript || !channelScript.hook.trim()) {
+      toast({
+        title: "No hook to refine",
+        description: "Please write or generate a hook first.",
+        variant: "destructive",
+        duration: 3000,
+      });
+      return;
+    }
+
+    setRefiningHook(channelId);
+    setGenerationStep('refining');
+    setGenerationProgress(50);
+
+    try {
+      const response = await fetch('http://localhost:3000/api/refine-hook', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          hook: channelScript.hook,
+          openrouterApiKey: settings.openrouterApiKey,
+          openrouterModel: hookModel,
+          userId: user?.id,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to refine hook');
+      }
+
+      const data = await response.json();
+
+      if (data.success && data.refinedHook) {
+        // Update the hook with the refined version
+        setChannelScripts(prev =>
+          prev.map(cs =>
+            cs.channelId === channelId
+              ? { ...cs, hook: data.refinedHook }
+              : cs
+          )
+        );
+
+        toast({
+          title: "Hook refined",
+          description: "Your hook has been refined successfully.",
+          duration: 3000,
+        });
+      } else {
+        throw new Error('No refined hook returned');
+      }
+    } catch (error: any) {
+      console.error('Error refining hook:', error);
+      toast({
+        title: "Refinement failed",
+        description: error.message || "Failed to refine the hook. Please try again.",
+        variant: "destructive",
+        duration: 5000,
+      });
+    } finally {
+      setRefiningHook(null);
+      setGenerationProgress(0);
+      setGenerationStep('initializing');
+    }
+  };
+
+  const handleRewriteScript = async (channelId: string) => {
+    const channelScript = channelScripts.find(cs => cs.channelId === channelId);
+    if (!channelScript || !channelScript.script.trim()) {
+      toast({
+        title: "No script to rewrite",
+        description: "Please write or generate a script first.",
+        variant: "destructive",
+        duration: 3000,
+      });
+      return;
+    }
+
+    setRewritingScript(channelId);
+    setGenerationStep('refining');
+    setGenerationProgress(50);
+
+    try {
+      const response = await fetch('http://localhost:3000/api/rewrite-script', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          script: channelScript.script,
+          openrouterApiKey: settings.openrouterApiKey,
+          openrouterModel: scriptModel,
+          userId: user?.id,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to rewrite script');
+      }
+
+      const data = await response.json();
+
+      if (data.success && data.rewrittenScript) {
+        // Update the script with the rewritten version (clear colors since text has changed)
+        setChannelScripts(prev =>
+          prev.map(cs =>
+            cs.channelId === channelId
+              ? { ...cs, script: data.rewrittenScript, scriptColors: undefined }
+              : cs
+          )
+        );
+
+        toast({
+          title: "Script rewritten",
+          description: "Your script has been rewritten successfully.",
+          duration: 3000,
+        });
+      } else {
+        throw new Error('No rewritten script returned');
+      }
+    } catch (error: any) {
+      console.error('Error rewriting script:', error);
+      toast({
+        title: "Rewrite failed",
+        description: error.message || "Failed to rewrite the script. Please try again.",
+        variant: "destructive",
+        duration: 5000,
+      });
+    } finally {
+      setRewritingScript(null);
+      setGenerationProgress(0);
+      setGenerationStep('initializing');
+    }
   };
 
   const handleGenerateAll = () => {
@@ -241,6 +660,16 @@ export function MultiChannelScriptModal({
 
     // All validation passed, generate videos with cleaned text
     onGenerate(cleanedChannelScripts);
+
+    // Clear the scripts from state and localStorage after generation starts
+    const clearedScripts = channels.map(channel => ({
+      channelId: channel.id,
+      hook: "",
+      script: "",
+      expanded: true
+    }));
+    setChannelScripts(clearedScripts);
+    localStorage.removeItem('multiChannelScriptDrafts');
   };
 
   // Handle generating just the hook
@@ -704,321 +1133,194 @@ export function MultiChannelScriptModal({
           }
           
           .dialog-closing {
-            animation: dialogClose 0.2s ease-out forwards;
+            animation: dialogClose 0.2s ease-in forwards;
           }
         `}</style>
 
-        <div className="flex-1 overflow-hidden flex flex-col">
-          <Tabs
-            value={activeTab}
-            onValueChange={setActiveTab}
-            className="w-full flex-1 flex flex-col"
-          >
-            <div className="flex items-center justify-between mb-3">
+        <DialogHeader className="mb-4 flex-shrink-0">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={handleBackToChannels}
+                className="rounded-full hover:bg-white/10"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
               <div>
-                <h2 className="text-xl font-bold">Write Scripts for All Channels</h2>
-                <p className="text-muted-foreground text-sm">Create content for each of your channels</p>
+                <DialogTitle className="text-2xl font-bold flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-yellow-500" />
+                  Write Scripts
+                </DialogTitle>
+                <DialogDescription className="text-muted-foreground">
+                  Create hooks and scripts for {totalChannelsCount} channels
+                </DialogDescription>
               </div>
-              <TabsList className="bg-transparent flex space-x-3 p-2">
-                {channels.slice(0, 5).map(channel => {
-                  const channelScript = channelScripts.find(cs => cs.channelId === channel.id);
-                  const hasHook = channelScript?.hook.trim() !== "";
-                  const hasScript = channelScript?.script.trim() !== "";
-                  const hasContent = hasHook && hasScript;
-                  const hasPartialContent = (hasHook && !hasScript) || (!hasHook && hasScript);
-                  const currentIndex = channels.findIndex(c => c.id === channel.id);
-                  const showAnimation = completedAnimations[channel.id];
-                  const isGenerating = generatingSingleChannel === channel.id;
+            </div>
 
-                  return (
-                    <TabsTrigger
-                      key={channel.id}
-                      value={channel.id}
-                      className={cn(
-                        "flex items-center gap-2 rounded-md relative",
-                        "data-[state=active]:bg-primary/20 data-[state=active]:text-primary",
-                        "border border-white/10 hover:bg-[#2A2A2A]",
-                        "mt-0.5 pr-2 pl-2 py-2",
-                        "transition-all duration-300 ease-in-out",
-                        "min-w-[120px] justify-between"
-                      )}
-                    >
-                      {/* Channel identity part */}
-                      <div className="flex items-center gap-2 flex-shrink-0">
+            <div className="flex items-center gap-4">
+              <div className="flex flex-col items-end mr-2">
+                <span className="text-xs text-muted-foreground mb-1">AI Model</span>
+                <Select value={hookModel} onValueChange={(val) => {
+                  setHookModel(val);
+                  setScriptModel(val);
+                }}>
+                  <SelectTrigger className="w-[180px] h-8 text-xs bg-[#333] border-[#444]">
+                    <SelectValue placeholder="Select Model" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {OPENROUTER_MODELS.map(model => (
+                      <SelectItem key={model.id} value={model.id} className="text-xs">
+                        {model.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <Button
+                onClick={handleGenerateAll}
+                disabled={channelsWithContent === 0 || isAnyGenerationActive}
+                className={cn(
+                  "gap-2 transition-all duration-300",
+                  channelsWithContent > 0
+                    ? "bg-gradient-to-r from-yellow-500 to-orange-500 hover:from-yellow-600 hover:to-orange-600 text-white shadow-lg shadow-orange-500/20"
+                    : "bg-[#333] text-gray-400"
+                )}
+              >
+                {isAnyGenerationActive ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Generating...
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-4 h-4 fill-current" />
+                    Generate {channelsWithContent > 0 ? `${channelsWithContent} Videos` : "Videos"}
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <div className="flex-1 min-h-0 flex gap-6">
+          {/* Sidebar - Channel List */}
+          <div className="w-64 flex-shrink-0 flex flex-col bg-[#1A1A1A] rounded-lg border border-white/5 overflow-hidden">
+            <div className="p-3 border-b border-white/5 bg-white/5">
+              <h3 className="text-sm font-medium text-muted-foreground">Channels</h3>
+            </div>
+            <div className="flex-1 overflow-y-auto p-2 space-y-1">
+              {channels.map((channel, index) => {
+                const hasContent = completedAnimations[channel.id] ||
+                  (channelScripts.find(cs => cs.channelId === channel.id)?.hook.trim() !== "" &&
+                    channelScripts.find(cs => cs.channelId === channel.id)?.script.trim() !== "");
+
+                const isActive = activeTab === channel.id;
+
+                return (
+                  <button
+                    key={channel.id}
+                    onClick={() => setActiveTab(channel.id)}
+                    className={cn(
+                      "w-full flex items-center gap-3 p-2 rounded-md text-left transition-all duration-200 group relative overflow-hidden",
+                      isActive ? "bg-primary/20 text-white" : "hover:bg-white/5 text-muted-foreground hover:text-white"
+                    )}
+                  >
+                    {isActive && (
+                      <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-r-full" />
+                    )}
+
+                    <div className="relative">
+                      <div className={cn(
+                        "w-8 h-8 rounded-full overflow-hidden border flex items-center justify-center transition-all duration-300",
+                        isActive ? "border-primary" : "border-white/10 group-hover:border-white/30"
+                      )}>
+                        {channel.image_url ? (
+                          <img src={channel.image_url} alt={channel.name} className="w-full h-full object-cover" />
+                        ) : (
+                          <span className="text-xs font-bold">
+                            {(channel.nickname || channel.name).charAt(0).toUpperCase()}
+                          </span>
+                        )}
+                      </div>
+
+                      {hasContent && (
                         <div className={cn(
-                          "w-7 h-7 rounded-full overflow-hidden border border-white/10 bg-[#1A1A1A] flex items-center justify-center flex-shrink-0",
-                          isGenerating && "animate-pulse"
+                          "absolute -bottom-1 -right-1 bg-green-500 text-black rounded-full p-0.5 shadow-sm transform transition-transform duration-300",
+                          completedAnimations[channel.id] ? "scale-100" : "scale-0"
                         )}>
-                          {channel.image_url ? (
-                            <img
-                              src={channel.image_url}
-                              alt={channel.name}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <span className="text-white text-xs font-bold">
-                              {(channel.nickname || channel.name).charAt(0).toUpperCase()}
-                            </span>
-                          )}
+                          <Check className="w-2 h-2 stroke-[4]" />
                         </div>
-                        <span className="flex-1 mr-1">
+                      )}
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex justify-between items-center">
+                        <span className={cn("text-sm font-medium truncate", isActive && "text-primary")}>
                           {channel.nickname || channel.name}
                         </span>
                       </div>
-
-                      {/* Status indicators */}
-                      <div className="flex items-center gap-1 flex-shrink-0 ml-1">
-                        {hasContent && (
-                          <div
-                            className={cn(
-                              "w-5 h-5 rounded-full bg-green-500 flex items-center justify-center",
-                              showAnimation && "animate-scale-in"
-                            )}
-                          >
-                            <Check className="w-3 h-3 text-black" />
-                          </div>
-                        )}
-
-                        {hasPartialContent && (
-                          <div
-                            className="w-5 h-5 rounded-full bg-yellow-500 flex items-center justify-center"
-                            title={hasHook ? "Missing script" : "Missing hook"}
-                          >
-                            <span className="text-black text-xs font-bold">!</span>
-                          </div>
-                        )}
-                      </div>
-                    </TabsTrigger>
-                  );
-                })}
-
-                {channels.length > 5 && (
-                  <TabsTrigger
-                    value="more"
-                    className={cn(
-                      "flex items-center gap-2 px-4 py-2 rounded-md",
-                      "data-[state=active]:bg-primary/20 data-[state=active]:text-primary",
-                      "border border-white/10 hover:bg-[#2A2A2A]",
-                      "mt-0.5"
-                    )}
-                    onClick={() => {
-                      const unselectedChannels = channels.filter(c => !channels.slice(0, 5).find(sc => sc.id === c.id));
-                      if (unselectedChannels.length > 0) {
-                        setActiveTab(unselectedChannels[0].id);
-                      }
-                    }}
-                  >
-                    <div className="w-7 h-7 rounded-full overflow-hidden border border-white/10 bg-[#1A1A1A] flex items-center justify-center">
-                      <span className="text-white text-xs font-bold">+{channels.length - 5}</span>
-                    </div>
-                    <span>More</span>
-                  </TabsTrigger>
-                )}
-              </TabsList>
-            </div>
-
-            {/* Model selection section */}
-            <div className="flex gap-4 mb-4 p-2 border-b border-white/10 pb-4">
-              <div className="flex-1">
-                <Label className="text-white text-sm mb-1 block">Hook Generation Model</Label>
-                <Select value={hookModel} onValueChange={setHookModel}>
-                  <SelectTrigger className="bg-[#333333] border-[#3A3A3A] text-white">
-                    <SelectValue placeholder="Select model" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-[#333333] border-[#3A3A3A] text-white">
-                    {OPENROUTER_MODELS.map(model => (
-                      <SelectItem key={model.id} value={model.id}>
-                        {model.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex-1">
-                <Label className="text-white text-sm mb-1 block">Script Generation Model</Label>
-                <Select value={scriptModel} onValueChange={setScriptModel}>
-                  <SelectTrigger className="bg-[#333333] border-[#3A3A3A] text-white">
-                    <SelectValue placeholder="Select model" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-[#333333] border-[#3A3A3A] text-white">
-                    {OPENROUTER_MODELS.map(model => (
-                      <SelectItem key={model.id} value={model.id}>
-                        {model.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="flex-1 py-1 px-1 overflow-y-auto">
-              {channels.map(channel => {
-                const channelScript = channelScripts.find(cs => cs.channelId === channel.id);
-                if (!channelScript) return null;
-
-                const currentIndex = channels.findIndex(c => c.id === channel.id);
-                const isChannelGenerating = getGenerationTypeForChannel(channel.id) !== null;
-                const generationType = getGenerationTypeForChannel(channel.id);
-                const hasContent = channelScript.hook.trim() !== "" && channelScript.script.trim() !== "";
-                const hasHook = channelScript.hook.trim() !== "";
-
-                return (
-                  <TabsContent key={channel.id} value={channel.id} className="mt-0 h-full">
-                    <div className="border border-white/10 rounded-lg p-4 bg-[#2A2A2A] h-full flex flex-col">
-                      <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full overflow-hidden border border-white/10 bg-[#1A1A1A] flex items-center justify-center">
-                            {channel.image_url ? (
-                              <img
-                                src={channel.image_url}
-                                alt={channel.name}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <span className="text-white text-sm font-bold">
-                                {(channel.nickname || channel.name).charAt(0).toUpperCase()}
-                              </span>
-                            )}
-                          </div>
-                          <div>
-                            <h3 className="text-base font-semibold text-white">
-                              {channel.nickname
-                                ? `${channel.nickname} (${channel.name})`
-                                : channel.name}
-                            </h3>
-
-                          </div>
-                        </div>
-                        <div className="flex gap-2">
-                          <Button
-                            onClick={() => handleGenerateHook(channel.id)}
-                            disabled={isAnyGenerationActive}
-                            size="sm"
-                            className="bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-400 border border-yellow-500/20 gap-1"
-                          >
-                            {generatingHook === channel.id ? (
-                              <>
-                                <Loader2 className="w-3 h-3 animate-spin" />
-                                Generating Hook...
-                              </>
-                            ) : (
-                              <>
-                                <Sparkles className="w-3 h-3" />
-                                Generate Hook
-                              </>
-                            )}
-                          </Button>
-                          <Button
-                            onClick={() => handleGenerateScript(channel.id)}
-                            disabled={isAnyGenerationActive || !hasHook}
-                            size="sm"
-                            className="bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 border border-blue-500/20 gap-1"
-                          >
-                            {generatingSingleChannel === channel.id ? (
-                              <>
-                                <Loader2 className="w-3 h-3 animate-spin" />
-                                Generating Script...
-                              </>
-                            ) : (
-                              <>
-                                <Wand2 className="w-3 h-3" />
-                                Generate Script
-                              </>
-                            )}
-                          </Button>
-                        </div>
-                      </div>
-
-                      {isChannelGenerating && (
-                        <div className="mb-5">
-                          <div className="flex justify-between items-center mb-1">
-                            <span className="text-xs text-muted-foreground">
-                              {generationStep === 'initializing' && 'Initializing...'}
-                              {generationStep === 'generating_hook' && generationType === 'hook' && 'Generating hook...'}
-                              {generationStep === 'generating_script' && generationType === 'script' && 'Generating script...'}
-                              {generationStep === 'refining' && generationType === 'script' && 'Refining script...'}
-                              {generationStep === 'finalizing' && 'Finalizing content...'}
-                            </span>
-                            <span className="text-xs font-medium">{Math.round(generationProgress)}%</span>
-                          </div>
-                          <Progress value={generationProgress} className="h-1" />
-                        </div>
-                      )}
-
-                      <div className="flex-1 flex flex-col h-full space-y-3">
-                        <div>
-                          <div className="flex justify-between items-center mb-2">
-                            <Label className="text-white text-base font-medium">Title/Hook</Label>
-                            <p className="text-xs text-muted-foreground">
-                              {channelScript.hook.trim() ? channelScript.hook.trim().split(/\s+/).length : 0} words
-                            </p>
-                          </div>
-                          <Input
-                            placeholder="Enter an attention-grabbing hook..."
-                            value={channelScript.hook}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleHookChange(channel.id, e.target.value)}
-                            className="bg-[#333333] border-[#3A3A3A] text-white placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent p-3 h-12 transition-colors"
-                            style={{ fontSize: '16px' }}
-                            disabled={isAnyGenerationActive}
-                          />
-                        </div>
-
-                        <div className="flex-1 flex flex-col min-h-0">
-                          <div className="flex justify-between items-center mb-2">
-                            <div className="flex items-center">
-                              <Label className="text-white text-base font-medium">Script</Label>
-                              <span className="text-xs text-muted-foreground ml-2">(320 words ≈ 1 minute of audio)</span>
-                            </div>
-                            <p className="text-xs text-muted-foreground">
-                              {channelScript.script.trim() ? channelScript.script.trim().split(/\s+/).length : 0} words
-                            </p>
-                          </div>
-                          <Textarea
-                            placeholder="Write your script here..."
-                            value={channelScript.script}
-                            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleScriptChange(channel.id, e.target.value)}
-                            className="flex-1 bg-[#333333] border-[#3A3A3A] text-white placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent p-4 transition-colors h-full"
-                            style={{ fontSize: '16px' }}
-                            disabled={isAnyGenerationActive}
-                          />
-                        </div>
+                      <div className="flex items-center gap-1 text-[10px] opacity-70">
+                        <span className="truncate">{channel.platform}</span>
+                        {hasContent && <span className="text-green-500 ml-auto font-bold">Ready</span>}
                       </div>
                     </div>
-                  </TabsContent>
+                  </button>
                 );
               })}
             </div>
-          </Tabs>
-        </div>
 
-        <div className="flex justify-between items-center mt-2 pt-2">
-          <Button
-            onClick={handleBackToChannels}
-            variant="ghost"
-            className="text-muted-foreground hover:text-white hover:bg-[#333333] gap-2 px-3 py-1 h-9 text-sm"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back
-          </Button>
-          <Button
-            onClick={handleGenerateAll}
-            disabled={isAnyGenerationActive || generatingSingleChannel !== null || channelsWithContent === 0}
-            className="bg-primary hover:bg-primary/90 text-white font-medium gap-2 px-4 py-1 h-9 text-sm"
-          >
-            {isAnyGenerationActive ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                Generating...
-              </>
-            ) : (
-              <>
-                <Play className="w-4 h-4" />
-                Generate Videos ({channelsWithContent}/{totalChannelsCount})
-              </>
-            )}
-          </Button>
+            <div className="p-3 border-t border-white/5 bg-white/5 text-[10px] text-center text-muted-foreground">
+              {channelsWithContent} of {totalChannelsCount} ready
+            </div>
+          </div>
+
+          {/* Main Content - Editor */}
+          <div className="flex-1 flex flex-col min-w-0 bg-[#2A2A2A] rounded-lg border border-white/5 overflow-hidden">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col h-full">
+              <div className="flex-1 overflow-hidden relative">
+                {channels.map(channel => {
+                  const channelScript = channelScripts.find(cs => cs.channelId === channel.id);
+                  if (!channelScript) return null;
+
+                  const generationType = getGenerationTypeForChannel(channel.id);
+
+                  return (
+                    <TabsContent
+                      key={channel.id}
+                      value={channel.id}
+                      className="h-full m-0 p-4 data-[state=active]:flex flex-col absolute inset-0"
+                    >
+                      <ChannelScriptEditor
+                        channel={channel}
+                        channelScript={channelScript}
+                        isGeneratingHook={generatingHook === channel.id}
+                        isGeneratingScript={generatingSingleChannel === channel.id}
+                        isRefining={refiningScript === channel.id}
+                        isRefiningHook={refiningHook === channel.id}
+                        isRewritingScript={rewritingScript === channel.id}
+                        isAnyGenerationActive={isAnyGenerationActive}
+                        onHookChange={(val) => handleHookChange(channel.id, val)}
+                        onScriptChange={(val, colors) => handleScriptChange(channel.id, val, colors)}
+                        onGenerateHook={() => handleGenerateHook(channel.id)}
+                        onRefineHook={() => handleRefineHook(channel.id)}
+                        onRewriteScript={() => handleRewriteScript(channel.id)}
+                        onGenerateScript={() => handleGenerateScript(channel.id)}
+                        onRefineScript={() => handleRefineScript(channel.id)}
+                        generationStep={generationStep}
+                        generationProgress={generationProgress}
+                        generationType={generationType}
+                      />
+                    </TabsContent>
+                  );
+                })}
+              </div>
+            </Tabs>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
   );
-} 
+}

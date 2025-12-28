@@ -21,7 +21,7 @@ import {
   getAudioSampleRate
 } from './utils/audioUtils.js';
 import fetch from 'node-fetch';
-import { DEFAULT_HOOK_PROMPT, DEFAULT_SCRIPT_PROMPT } from './config/prompts.js';
+import { DEFAULT_HOOK_PROMPT, DEFAULT_SCRIPT_PROMPT, DEFAULT_REFINE_PROMPT, DEFAULT_REFINE_HOOK_PROMPT, DEFAULT_REWRITE_SCRIPT_PROMPT, HOOK_TOPICS } from './config/prompts.js';
 
 const execAsync = promisify(exec);
 const __filename = fileURLToPath(import.meta.url);
@@ -60,19 +60,77 @@ const publicDir = path.join(__dirname, 'public');
 const videosDir = path.join(publicDir, 'videos');
 const audioDir = path.join(publicDir, 'audio');
 const imagesDir = path.join(publicDir, 'images');
-const fontsDir = path.join(publicDir, 'fonts');
-const assetsDir = path.join(publicDir, 'assets');
-const tempDir = path.join(__dirname, 'tmp');
-const dataDir = path.join(__dirname, 'data');
-const settingsFile = path.join(dataDir, 'settings.json');
-const profilesFile = path.join(dataDir, 'profiles.json');
-
-// --- Local Video Storage ---
-const videosFile = path.join(dataDir, 'videos.json');
 const thumbnailsDir = path.join(publicDir, 'images', 'thumbnails');
+const dataDir = path.join(__dirname, 'data');
+
+// Data file paths
+const profilesFile = path.join(dataDir, 'profiles.json');
+const settingsFile = path.join(dataDir, 'settings.json');
+const videoGenerationFile = path.join(dataDir, 'video_generation.json');
+const videosFile = path.join(dataDir, 'videos.json');
+
+// Track recently used topics to ensure variety (stores last N topics to avoid)
+const recentTopicsFile = path.join(dataDir, 'recent_topics.json');
+const MAX_RECENT_TOPICS = 20; // Don't repeat any topic until at least 20 others have been used
 
 if (!fs.existsSync(thumbnailsDir)) {
   fs.mkdirSync(thumbnailsDir, { recursive: true });
+}
+if (!fs.existsSync(audioDir)) {
+  fs.mkdirSync(audioDir, { recursive: true });
+}
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
+
+// Helper to get recent topics
+function getRecentTopics() {
+  try {
+    if (fs.existsSync(recentTopicsFile)) {
+      const data = fs.readFileSync(recentTopicsFile, 'utf8');
+      return JSON.parse(data);
+    }
+  } catch (error) {
+    console.error('Error reading recent topics:', error);
+  }
+  return [];
+}
+
+// Helper to save a used topic
+function saveUsedTopic(topic) {
+  try {
+    let recentTopics = getRecentTopics();
+    // Add new topic to the end
+    recentTopics.push(topic);
+    // Keep only the last N topics
+    if (recentTopics.length > MAX_RECENT_TOPICS) {
+      recentTopics = recentTopics.slice(-MAX_RECENT_TOPICS);
+    }
+    fs.writeFileSync(recentTopicsFile, JSON.stringify(recentTopics, null, 2));
+  } catch (error) {
+    console.error('Error saving used topic:', error);
+  }
+}
+
+// Helper to select a random topic that hasn't been used recently
+function selectRandomTopic(allTopics) {
+  const recentTopics = getRecentTopics();
+  // Filter out recently used topics
+  const availableTopics = allTopics.filter(topic => !recentTopics.includes(topic));
+
+  // If all topics have been used recently, reset and use all topics
+  const topicsToChooseFrom = availableTopics.length > 0 ? availableTopics : allTopics;
+
+  // Select random topic
+  const randomIndex = Math.floor(Math.random() * topicsToChooseFrom.length);
+  const selectedTopic = topicsToChooseFrom[randomIndex];
+
+  // Save this topic as recently used
+  saveUsedTopic(selectedTopic);
+
+  console.log(`[Topic Selection] Available: ${topicsToChooseFrom.length}/${allTopics.length}, Selected: ${selectedTopic}`);
+
+  return selectedTopic;
 }
 
 // Helper to generate thumbnail
@@ -172,20 +230,6 @@ function saveLocalSettings(userId, settings) {
   }
 }
 
-// Helper to get local profiles
-function getLocalProfiles(userId) {
-  try {
-    if (fs.existsSync(profilesFile)) {
-      const data = fs.readFileSync(profilesFile, 'utf8');
-      const allProfiles = JSON.parse(data);
-      return allProfiles[userId] || [];
-    }
-  } catch (error) {
-    console.error('Error reading profiles file:', error);
-  }
-  return [];
-}
-
 // Helper to save local profiles
 function saveLocalProfiles(userId, profiles) {
   try {
@@ -280,6 +324,122 @@ function backfillLocalVideos(userId) {
   }
 }
 
+// Helper to get local video generation records
+function getLocalVideoGenerations(userId) {
+  try {
+    if (fs.existsSync(videoGenerationFile)) {
+      const data = fs.readFileSync(videoGenerationFile, 'utf8');
+      const allGenerations = JSON.parse(data);
+      return allGenerations[userId] || [];
+    }
+  } catch (error) {
+    console.error('Error reading video generation file:', error);
+  }
+  return [];
+}
+
+// Helper to save local video generation record
+function saveLocalVideoGeneration(userId, videoData) {
+  try {
+    let allGenerations = {};
+    if (fs.existsSync(videoGenerationFile)) {
+      const data = fs.readFileSync(videoGenerationFile, 'utf8');
+      allGenerations = JSON.parse(data);
+    }
+
+    if (!allGenerations[userId]) {
+      allGenerations[userId] = [];
+    }
+
+    // Check if we're updating an existing record or adding a new one
+    const existingIndex = allGenerations[userId].findIndex(v => v.id === videoData.id);
+    if (existingIndex >= 0) {
+      // Merge with existing data to preserve fields not passed in update
+      allGenerations[userId][existingIndex] = { ...allGenerations[userId][existingIndex], ...videoData };
+    } else {
+      allGenerations[userId].unshift(videoData); // Add new to top
+    }
+
+    fs.writeFileSync(videoGenerationFile, JSON.stringify(allGenerations, null, 2));
+    return allGenerations[userId].find(v => v.id === videoData.id);
+  } catch (error) {
+    console.error('Error saving video generation file:', error);
+    throw error;
+  }
+}
+
+// Helper to delete local video generation record
+function deleteLocalVideoGeneration(userId, videoId) {
+  try {
+    if (fs.existsSync(videoGenerationFile)) {
+      const data = fs.readFileSync(videoGenerationFile, 'utf8');
+      const allGenerations = JSON.parse(data);
+
+      if (allGenerations[userId]) {
+        allGenerations[userId] = allGenerations[userId].filter(v => v.id !== videoId);
+        fs.writeFileSync(videoGenerationFile, JSON.stringify(allGenerations, null, 2));
+        return true;
+      }
+    }
+    return false;
+  } catch (error) {
+    console.error('Error deleting video generation record:', error);
+    throw error;
+  }
+}
+
+/**
+ * Sanitizes word timings to prevent freezing and overlaps.
+ * Strategy: Conservative - NEVER change start times, only clamp durations and fix overlaps.
+ */
+function sanitizeWordTimings(timings, fps = 30) {
+  if (!timings || timings.length === 0) return timings;
+
+  console.log('Sanitizing word timings...');
+  const MAX_DURATION_SEC = 1.5;
+  const MAX_DURATION_FRAMES = Math.ceil(MAX_DURATION_SEC * fps);
+  let adjustedCount = 0;
+
+  return timings.map((word, index) => {
+    const nextWord = timings[index + 1];
+    let newEndFrame = word.endFrame;
+    let wasAdjusted = false;
+
+    // 1. Clamp excessive duration (prevent "freeze")
+    const duration = newEndFrame - word.startFrame;
+    if (duration > MAX_DURATION_FRAMES) {
+      const oldEnd = newEndFrame;
+      newEndFrame = word.startFrame + MAX_DURATION_FRAMES;
+      console.log(`[Sanitize] Clamped word "${word.text}": duration ${duration} -> ${MAX_DURATION_FRAMES} frames (End: ${oldEnd} -> ${newEndFrame})`);
+      wasAdjusted = true;
+    }
+
+    // 2. Prevent overlap with next word (preserve next word's start)
+    if (nextWord) {
+      if (newEndFrame > nextWord.startFrame) {
+        const oldEnd = newEndFrame;
+        // End exactly when the next one starts
+        newEndFrame = nextWord.startFrame;
+
+        // Safety check: ensure we have at least 1 frame duration
+        if (newEndFrame <= word.startFrame) {
+          newEndFrame = word.startFrame + 1;
+        }
+
+        console.log(`[Sanitize] Trimmed overlap for "${word.text}": End ${oldEnd} -> ${newEndFrame} (Next starts at ${nextWord.startFrame})`);
+        wasAdjusted = true;
+      }
+    }
+
+    if (wasAdjusted) adjustedCount++;
+
+    return {
+      ...word,
+      endFrame: newEndFrame
+    };
+  });
+}
+
 async function renderHookVideo(
   hookAudioPath,
   scriptAudioPath,
@@ -294,7 +454,7 @@ async function renderHookVideo(
   font = 'Jellee',
   fontUrl = null,
   has_background_music = false,
-  background_music_volume = 0.015,
+  background_music_volume = 0.08,
   subtitle_size = 64,
   stroke_size = 8,
   res,
@@ -305,7 +465,8 @@ async function renderHookVideo(
   openrouterApiKey = null,
   hook_animation_type = 'fall',
   customVideoPath = null,
-  precomputedWordTimings = null
+  precomputedWordTimings = null,
+  scriptColors = null
 ) {
   try {
     console.log('Starting local video generation...');
@@ -342,6 +503,64 @@ async function renderHookVideo(
           color: 'white'
         }));
       }
+    }
+
+    // Apply script colors if provided
+    if (scriptColors && wordTimings && scriptText) {
+      console.log('Applying script colors to subtitles using text matching...');
+
+      // Parse the original script into words (same way as frontend)
+      const scriptWords = scriptText.split(/\s+/).filter(w => w.trim());
+
+      // Create a map of normalized word -> color for faster lookup
+      // Also track which script word indices have been matched
+      const usedScriptIndices = new Set();
+
+      wordTimings = wordTimings.map((wordTiming) => {
+        const transcribedWord = wordTiming.text;
+
+        // Normalize the transcribed word (lowercase, remove punctuation)
+        const normalizedTranscribed = transcribedWord.toLowerCase().replace(/[^\w]/g, '');
+
+        if (!normalizedTranscribed) {
+          return wordTiming; // Skip empty words
+        }
+
+        // Find the best matching script word that hasn't been used yet
+        let bestMatchIndex = -1;
+
+        for (let i = 0; i < scriptWords.length; i++) {
+          if (usedScriptIndices.has(i)) continue;
+
+          const scriptWord = scriptWords[i];
+          const normalizedScript = scriptWord.toLowerCase().replace(/[^\w]/g, '');
+
+          // Check for exact match or close match
+          if (normalizedTranscribed === normalizedScript) {
+            bestMatchIndex = i;
+            break;
+          }
+
+          // Check if one is a substring of the other (handles contractions, etc.)
+          if (normalizedTranscribed.includes(normalizedScript) || normalizedScript.includes(normalizedTranscribed)) {
+            if (bestMatchIndex === -1) {
+              bestMatchIndex = i;
+            }
+          }
+        }
+
+        if (bestMatchIndex !== -1) {
+          usedScriptIndices.add(bestMatchIndex);
+
+          // Check if this script word has a color assigned
+          if (scriptColors[bestMatchIndex]) {
+            console.log(`Matched "${transcribedWord}" to script word "${scriptWords[bestMatchIndex]}" (index ${bestMatchIndex}) with color ${scriptColors[bestMatchIndex]}`);
+            return { ...wordTiming, color: scriptColors[bestMatchIndex] };
+          }
+        }
+
+        return wordTiming;
+      });
     }
 
     res.write(JSON.stringify({ type: 'status_update', status: 'transcription_complete' }) + '\n\n');
@@ -486,19 +705,38 @@ async function renderHookVideo(
       codec: 'h264',
       outputLocation: outputPath,
       inputProps,
-      concurrency: os.cpus().length,
+      concurrency: Math.max(os.cpus().length, 8), // Use at least 8 threads, or all CPU cores
       disallowParallelEncoding: false,
-      hardwareAcceleration: true, // Explicitly enable hardware acceleration
+      hardwareAcceleration: 'if-possible', // Use GPU encoding when available
       chromiumOptions: {
         gl: 'angle', // Better GPU support on Windows
         ignoreCertificateErrors: true,
-        enableGpuRasterization: true,
+        enableMultiProcessGpuRasterization: true,
         args: [
           '--disable-web-security',
-          '--max-old-space-size=8192', // 8GB memory limit for browser process
-          '--no-sandbox'
+          '--max-old-space-size=16384', // 16GB memory limit for browser process
+          '--no-sandbox',
+          '--disable-dev-shm-usage', // Use /tmp instead of /dev/shm for shared memory
+          '--disable-background-timer-throttling',
+          '--disable-backgrounding-occluded-windows',
+          '--disable-renderer-backgrounding',
+          '--disable-features=TranslateUI',
+          '--disable-ipc-flooding-protection',
+          '--enable-features=NetworkService,NetworkServiceInProcess',
+          '--force-color-profile=srgb',
+          '--metrics-recording-only',
+          '--enable-gpu-rasterization',
+          '--enable-zero-copy',
+          '--ignore-gpu-blocklist', // Force GPU usage even if blocklisted
+          '--enable-accelerated-video-decode',
+          '--enable-accelerated-mjpeg-decode',
+          '--use-gl=desktop', // Use desktop OpenGL for better performance
+          '--enable-native-gpu-memory-buffers',
+          '--enable-gpu-memory-buffer-video-frames',
         ]
       },
+      // Increase memory for the render process
+      offthreadVideoCacheSizeInBytes: 1024 * 1024 * 1024 * 2, // 2GB cache for video frames
       onProgress: ({ progress }) => {
         const p = Math.floor(progress * 100);
         console.log(`Rendering: ${p}%`);
@@ -580,14 +818,6 @@ app.post('/api/save-user-settings', (req, res) => {
   }
 });
 
-// --- Channel Profiles Endpoints ---
-
-app.get('/api/channel-profiles/:userId', (req, res) => {
-  const { userId } = req.params;
-  const profiles = getLocalProfiles(userId);
-  res.json({ profiles });
-});
-
 app.post('/api/save-channel-profiles', (req, res) => {
   const { userId, profiles } = req.body;
   if (!userId || !Array.isArray(profiles)) {
@@ -598,6 +828,84 @@ app.post('/api/save-channel-profiles', (req, res) => {
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: 'Failed to save profiles' });
+  }
+});
+
+app.get('/api/channel-profiles/:userId', (req, res) => {
+  const { userId } = req.params;
+  try {
+    let profiles = [];
+    if (fs.existsSync(profilesFile)) {
+      const data = fs.readFileSync(profilesFile, 'utf8');
+      const allProfiles = JSON.parse(data);
+      profiles = allProfiles[userId] || [];
+    }
+    res.json({ profiles });
+  } catch (error) {
+    console.error('Error fetching profiles:', error);
+    res.status(500).json({ error: 'Failed to fetch profiles' });
+  }
+});
+
+// --- Video Generation Endpoints ---
+
+app.get('/api/video-generation', (req, res) => {
+  const { userId } = req.query;
+  if (!userId) {
+    return res.status(400).json({ error: 'User ID is required' });
+  }
+  try {
+    const videos = getLocalVideoGenerations(userId);
+    res.json(videos);
+  } catch (error) {
+    console.error('Error fetching video generation records:', error);
+    res.status(500).json({ error: 'Failed to fetch video generation records' });
+  }
+});
+
+app.post('/api/video-generation', (req, res) => {
+  const { userId, videoData } = req.body;
+  if (!userId || !videoData) {
+    return res.status(400).json({ error: 'User ID and video data are required' });
+  }
+  try {
+    const savedVideo = saveLocalVideoGeneration(userId, videoData);
+    res.json(savedVideo);
+  } catch (error) {
+    console.error('Error creating video generation record:', error);
+    res.status(500).json({ error: 'Failed to create video generation record' });
+  }
+});
+
+app.put('/api/video-generation', (req, res) => {
+  const { userId, videoData } = req.body;
+  if (!userId || !videoData || !videoData.id) {
+    return res.status(400).json({ error: 'User ID and video data with ID are required' });
+  }
+  try {
+    const savedVideo = saveLocalVideoGeneration(userId, videoData);
+    res.json(savedVideo);
+  } catch (error) {
+    console.error('Error updating video generation record:', error);
+    res.status(500).json({ error: 'Failed to update video generation record' });
+  }
+});
+
+app.delete('/api/video-generation', (req, res) => {
+  const { userId, videoId } = req.query;
+  if (!userId || !videoId) {
+    return res.status(400).json({ error: 'User ID and Video ID are required' });
+  }
+  try {
+    const success = deleteLocalVideoGeneration(userId, videoId);
+    if (success) {
+      res.json({ success: true });
+    } else {
+      res.status(404).json({ error: 'Video record not found' });
+    }
+  } catch (error) {
+    console.error('Error deleting video generation record:', error);
+    res.status(500).json({ error: 'Failed to delete video generation record' });
   }
 });
 
@@ -613,7 +921,14 @@ app.post('/api/generate-script', async (req, res) => {
 
   // Determine which API to use (prefer OpenRouter)
   const useOpenRouter = !!openrouterApiKey;
-  const apiKey = useOpenRouter ? openrouterApiKey : openaiApiKey;
+  let apiKey = useOpenRouter ? openrouterApiKey : openaiApiKey;
+
+  if (apiKey) {
+    apiKey = apiKey.trim();
+  }
+
+  console.log(`[Generate Script] Using ${useOpenRouter ? 'OpenRouter' : 'OpenAI'}`);
+  console.log(`[Generate Script] API Key (masked): ${apiKey ? apiKey.substring(0, 8) + '...' : 'MISSING'}`);
 
   if (!apiKey) {
     return res.status(400).json({ error: 'API key is required' });
@@ -622,9 +937,12 @@ app.post('/api/generate-script', async (req, res) => {
   try {
     if (hookOnly) {
       // Generate hook only (non-streaming)
+      // Select a random topic that hasn't been used recently
+      const randomTopic = selectRandomTopic(HOOK_TOPICS);
+
       const messages = [
         { role: 'system', content: hookPrompt },
-        { role: 'user', content: 'Generate a hook.' }
+        { role: 'user', content: `Generate a hook about: ${randomTopic}` }
       ];
 
       let generatedHook = '';
@@ -713,7 +1031,10 @@ app.post('/api/generate-script', async (req, res) => {
         });
 
         if (!response.ok) {
-          res.write(`event: error\ndata: ${JSON.stringify({ message: `OpenRouter API error: ${response.statusText}` })}\n\n`);
+          const errorBody = await response.text();
+          console.error(`[Generate Script] OpenRouter API error: ${response.status} ${response.statusText}`);
+          console.error(`[Generate Script] Error Body: ${errorBody}`);
+          res.write(`event: error\ndata: ${JSON.stringify({ message: `OpenRouter API error: ${response.statusText}. Details: ${errorBody}` })}\n\n`);
           return res.end();
         }
 
@@ -764,6 +1085,159 @@ app.post('/api/generate-script', async (req, res) => {
       res.write(`event: error\ndata: ${JSON.stringify({ message: error.message || 'Failed to generate script' })}\n\n`);
       res.end();
     }
+  }
+});
+
+// Refine/rewrite script endpoint
+app.post('/api/refine-script', async (req, res) => {
+  const { script, openrouterApiKey, openrouterModel, userId } = req.body;
+
+  if (!script || !script.trim()) {
+    return res.status(400).json({ success: false, error: 'Script is required' });
+  }
+
+  if (!openrouterApiKey) {
+    return res.status(400).json({ success: false, error: 'OpenRouter API key is required' });
+  }
+
+  console.log(`[Refine Script] Starting refinement for user ${userId}`);
+
+  try {
+    const messages = [
+      { role: 'system', content: DEFAULT_REFINE_PROMPT },
+      { role: 'user', content: script }
+    ];
+
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${openrouterApiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'http://localhost:3000',
+      },
+      body: JSON.stringify({
+        model: openrouterModel || 'anthropic/claude-3.7-sonnet:thinking',
+        messages
+      })
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('[Refine Script] API error:', errorText);
+      throw new Error(`OpenRouter API error: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    const refinedScript = data.choices[0].message.content.trim();
+
+    console.log(`[Refine Script] Successfully refined script (${script.split(' ').length} -> ${refinedScript.split(' ').length} words)`);
+
+    return res.json({ success: true, refinedScript });
+  } catch (error) {
+    console.error('[Refine Script] Error:', error);
+    return res.status(500).json({ success: false, error: error.message || 'Failed to refine script' });
+  }
+});
+
+// Refine/rewrite hook endpoint
+app.post('/api/refine-hook', async (req, res) => {
+  const { hook, openrouterApiKey, openrouterModel, userId } = req.body;
+
+  if (!hook || !hook.trim()) {
+    return res.status(400).json({ success: false, error: 'Hook is required' });
+  }
+
+  if (!openrouterApiKey) {
+    return res.status(400).json({ success: false, error: 'OpenRouter API key is required' });
+  }
+
+  console.log(`[Refine Hook] Starting refinement for user ${userId}`);
+
+  try {
+    const messages = [
+      { role: 'system', content: DEFAULT_REFINE_HOOK_PROMPT },
+      { role: 'user', content: hook }
+    ];
+
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${openrouterApiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'http://localhost:3000',
+      },
+      body: JSON.stringify({
+        model: openrouterModel || 'anthropic/claude-3.7-sonnet:thinking',
+        messages
+      })
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('[Refine Hook] API error:', errorText);
+      throw new Error(`OpenRouter API error: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    const refinedHook = data.choices[0].message.content.trim();
+
+    console.log(`[Refine Hook] Successfully refined hook`);
+
+    return res.json({ success: true, refinedHook });
+  } catch (error) {
+    console.error('[Refine Hook] Error:', error);
+    return res.status(500).json({ success: false, error: error.message || 'Failed to refine hook' });
+  }
+});
+
+// Rewrite script endpoint (more aggressive than refine)
+app.post('/api/rewrite-script', async (req, res) => {
+  const { script, openrouterApiKey, openrouterModel, userId } = req.body;
+
+  if (!script || !script.trim()) {
+    return res.status(400).json({ success: false, error: 'Script is required' });
+  }
+
+  if (!openrouterApiKey) {
+    return res.status(400).json({ success: false, error: 'OpenRouter API key is required' });
+  }
+
+  console.log(`[Rewrite Script] Starting rewrite for user ${userId}`);
+
+  try {
+    const messages = [
+      { role: 'system', content: DEFAULT_REWRITE_SCRIPT_PROMPT },
+      { role: 'user', content: script }
+    ];
+
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${openrouterApiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'http://localhost:3000',
+      },
+      body: JSON.stringify({
+        model: openrouterModel || 'anthropic/claude-3.7-sonnet:thinking',
+        messages
+      })
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('[Rewrite Script] API error:', errorText);
+      throw new Error(`OpenRouter API error: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    const rewrittenScript = data.choices[0].message.content.trim();
+
+    console.log(`[Rewrite Script] Successfully rewrote script (${script.split(' ').length} -> ${rewrittenScript.split(' ').length} words)`);
+
+    return res.json({ success: true, rewrittenScript });
+  } catch (error) {
+    console.error('[Rewrite Script] Error:', error);
+    return res.status(500).json({ success: false, error: error.message || 'Failed to rewrite script' });
   }
 });
 
@@ -852,6 +1326,12 @@ app.post('/generate-video', async (req, res) => {
       await processAudio(scriptAudioPath, scriptAudioPath, finalAudioSpeed, finalPitchUp, false, finalAudioSpeed);
     }
 
+    // --- SANITIZE TIMINGS ---
+    if (scriptWordTimings && scriptWordTimings.length > 0) {
+      scriptWordTimings = sanitizeWordTimings(scriptWordTimings);
+    }
+    // ------------------------
+
     res.write(JSON.stringify({ type: 'status_update', status: 'audio_complete' }) + '\n\n');
 
     const result = await renderHookVideo(
@@ -911,7 +1391,7 @@ app.post('/api/generate-video', async (req, res) => {
       elevenlabsVoiceModel, openaiApiKey, openrouterApiKey, openrouterModel,
       subtitle_size, stroke_size, has_background_music, background_music_volume,
       background_video_type, hook_animation_type, audioSpeedPitch, customVideoPath,
-      audio_speed, pitch_up
+      audio_speed, pitch_up, scriptColors
     } = req.body;
 
     if (!hook || !script) {
@@ -948,6 +1428,9 @@ app.post('/api/generate-video', async (req, res) => {
       throw new Error(`Hook audio generation failed: ${err.message}`);
     }
     fs.writeFileSync(hookAudioPath, hookAudioBuffer);
+
+    // Add a small delay to prevent rate limiting (429)
+    await new Promise(resolve => setTimeout(resolve, 1000));
 
     console.log('Starting script audio generation...');
     let scriptAudioBuffer;
@@ -1017,7 +1500,7 @@ app.post('/api/generate-video', async (req, res) => {
       hook, script, outputPath, finalOpenaiApiKey, finalElevenlabsApiKey,
       channelStyle, channelFont, channelFontUrl, !!has_background_music, background_music_volume, subtitle_size, stroke_size,
       res, [], background_video_type, userId, timestamp, finalOpenrouterApiKey, hook_animation_type, customVideoPath,
-      scriptWordTimings
+      scriptWordTimings, scriptColors
     );
 
     // Generate thumbnail

@@ -123,33 +123,74 @@ export const HookVideo: React.FC<Props> = ({
   const shareUrl = getAssetUrl(assetUrls, 'share', localAssets, 'share');
 
   // Timing calculations
-  const initialGrowthFrames = 12; // 12 frames for initial growth
-  const fallingDurationFrames = 15; // Exactly 15 frames for falling animation
-
-  // Calculate slowGrowthFrames based on audio duration minus initial growth
   const audioFrames = Math.ceil(audioDurationInSeconds * fps);
 
-  // Start falling animation 15 frames before audio ends
-  const startFallingFrame = audioFrames - fallingDurationFrames;
+  // Default animation durations
+  const defaultGrowthFrames = 12;
+  const defaultFallingDuration = 15;
 
-  // Initial quick scale from 94% to 100% in 12 frames
-  // Then smooth transition to slow growth
-  const scale = interpolate(
-    frame,
-    [0, initialGrowthFrames, startFallingFrame],
-    [0.7, 1, 1.08],
-    {
-      extrapolateRight: 'clamp',
-      easing: (t) => {
-        if (frame <= initialGrowthFrames) {
-          // Fast start and slow down quickly
-          return Easing.bezier(0.8, 0, 0.2, 1)(t);
-        }
-        // Linear growth for the second phase
-        return t;
-      }
+  // Calculate frames dynamically to ensure they fit within audioFrames
+  // We need: 0 < growthEndFrame < startFallingFrame < audioFrames
+
+  let growthEndFrame = defaultGrowthFrames;
+  let startFallingFrame = audioFrames - defaultFallingDuration;
+
+  // 1. Handle overlap or short duration
+  if (startFallingFrame <= growthEndFrame) {
+    // If video is too short, split the available time
+    if (audioFrames > 2) {
+      growthEndFrame = Math.floor(audioFrames / 2);
+      startFallingFrame = growthEndFrame + 1;
+    } else {
+      // Extremely short video (<= 2 frames), disable animations effectively
+      growthEndFrame = 0;
+      startFallingFrame = audioFrames;
     }
-  );
+  }
+
+  // 2. Ensure startFallingFrame is valid relative to audioFrames
+  if (startFallingFrame >= audioFrames) {
+    startFallingFrame = Math.max(0, audioFrames - 1);
+  }
+
+  // 3. Ensure growthEndFrame is valid relative to startFallingFrame
+  if (growthEndFrame >= startFallingFrame) {
+    growthEndFrame = Math.max(0, startFallingFrame - 1);
+  }
+
+  // 4. Ensure growthEndFrame is at least 1 if possible, to avoid [0, 0, ...]
+  if (growthEndFrame === 0 && startFallingFrame > 1) {
+    growthEndFrame = 1;
+  }
+
+  // Calculate actual fall duration for blur
+  const actualFallDuration = audioFrames - startFallingFrame;
+  const blurPeakFrame = startFallingFrame + (actualFallDuration * 0.5);
+
+  // Initial quick scale
+  // Ensure strict monotonicity for input range: [0, growthEndFrame, startFallingFrame]
+  const scaleInputRange = [0, growthEndFrame, startFallingFrame];
+  const uniqueScaleInputRange = [...new Set(scaleInputRange)].sort((a, b) => a - b);
+
+  let scale;
+  if (uniqueScaleInputRange.length < 3) {
+    scale = 1;
+  } else {
+    scale = interpolate(
+      frame,
+      uniqueScaleInputRange,
+      [0.7, 1, 1.08],
+      {
+        extrapolateRight: 'clamp',
+        easing: (t) => {
+          if (frame <= growthEndFrame) {
+            return Easing.bezier(0.8, 0, 0.2, 1)(t);
+          }
+          return t;
+        }
+      }
+    );
+  }
 
   // Falling and rotating animation starts 15 frames before audio ends
   const yOffset = frame >= startFallingFrame ? interpolate(
@@ -173,15 +214,23 @@ export const HookVideo: React.FC<Props> = ({
   ) : 0;
 
   // Dynamic blur based on movement speed
-  const blurAmount = frame >= startFallingFrame ? interpolate(
-    frame,
-    [startFallingFrame, startFallingFrame + (fallingDurationFrames * 0.5), audioFrames],
-    [0, 5, 0],
-    {
-      extrapolateRight: 'clamp',
-      easing: Easing.bezier(0.87, 0, 0.13, 1)
-    }
-  ) : 0;
+  const blurInputRange = [startFallingFrame, blurPeakFrame, audioFrames];
+  const uniqueBlurInputRange = [...new Set(blurInputRange)].sort((a, b) => a - b);
+
+  let blurAmount = 0;
+  if (frame >= startFallingFrame && uniqueBlurInputRange.length >= 2) {
+    const blurOutputRange = uniqueBlurInputRange.length === 3 ? [0, 5, 0] : [0, 0];
+
+    blurAmount = interpolate(
+      frame,
+      uniqueBlurInputRange,
+      blurOutputRange,
+      {
+        extrapolateRight: 'clamp',
+        easing: Easing.bezier(0.87, 0, 0.13, 1)
+      }
+    );
+  }
 
   const containerStyle: React.CSSProperties = {
     display: 'flex',

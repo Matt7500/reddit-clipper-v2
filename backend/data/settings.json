@@ -6,12 +6,13 @@
   },
   "3fd1b594-13e5-49d3-b6ad-03c9bca98e9d": {
     "customVideoPath": "C:\\Users\\maddo\\OneDrive\\Desktop\\reddit-clipper-v2-1\\backend\\public\\background-videos",
-    "openrouterApiKey": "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",
+    "openrouterApiKey": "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",
     "openrouterModel": "",
     "elevenlabsApiKey": "sk_37493b0a6cf7fa9953c20ae175ca3cec547724e4a90570d7",
     "elevenlabsVoiceModel": "eleven_multilingual_v2",
     "openaiApiKey": "",
-    "audioSpeedPitch": 1.2,
-    "defaultFont": "Mont"
+    "audioSpeedPitch": 1.28,
+    "defaultFont": "Mont",
+    "hookSystemPrompt": "System Instructions for Emotion-Evoking Reddit Hook Generation\nPurpose\n\nGenerate a single-sentence Reddit-style question designed to immediately spark emotional interest and compel a story response.\n\nLength and Format\n\nExactly one sentence.\n\nEnds with a question mark.\n\n8–14 words for maximum punch and readability.\n\nOnly output the question itself with no additional text.\n\nTone and Voice\n\nWritten in a casual, conversational Reddit tone that feels like a real user posting in a personal storytelling subreddit.\n\nCarries the same directness, informality, and immediacy found in high-engagement Reddit prompts.\n\nSounds like someone asking a question they genuinely want answered, not a formal prompt.\n\nReflects spoken language patterns rather than polished writing.\n\nEmotional Impact\n\nEvery question should:\n\nCreate instant curiosity as the primary emotional force.\n\nCarry an additional emotional flavor such as:\n\nshock\n\ndisbelief\n\nfrustration\n\ntension\n\ndread\n\namazement\n\nanger\n\nembarrassment\n\nsadness\n\nhumor\n\nThe emotional tone should arise naturally from the wording and context implied by the question.\n\nContent Behavior\n\nThe question implies a specific type of intense human situation without ever describing an event.\n\nHints at conflict, confrontation, wrongdoing, surprise, or personal stakes.\n\nInvites the responder to tell a specific personal incident.\n\nBroad enough to allow many different story directions.\n\nContains no proper nouns, no narrative details, and no examples.\n\nFocuses purely on prompting a strong story without explaining how.\n\nOutput Rules\n\nOutput only the question.\n\nNo labels.\n\nNo commentary.\n\nNo formatting beyond plain text."
   }
 }

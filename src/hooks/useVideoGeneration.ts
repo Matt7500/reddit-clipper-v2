@@ -14,6 +14,7 @@ interface ChannelScript {
   channelId: string;
   hook: string;
   script: string;
+  scriptColors?: Record<number, string>;
   expanded: boolean;
 }
 
@@ -287,7 +288,8 @@ export function useVideoGeneration() {
           channelScript.script,
           elevenlabsApiKey,
           userSettings,
-          true
+          true,
+          channelScript.scriptColors
         );
 
         // Add to completed videos
@@ -426,7 +428,8 @@ export function useVideoGeneration() {
     scriptText: string,
     apiKey: string,
     settings: any,
-    isMultiChannelModeParam: boolean = false
+    isMultiChannelModeParam: boolean = false,
+    scriptColors?: Record<number, string>
   ) => {
     console.log(`Starting video generation for channel: ${channel.name}, multi-channel mode: ${isMultiChannelModeParam}`);
 
@@ -482,6 +485,7 @@ export function useVideoGeneration() {
       body: JSON.stringify({
         hook: hookText,
         script: scriptText,
+        scriptColors,
         userId: user.id,
         channelId: channel.id,
         channelName: channel.name,

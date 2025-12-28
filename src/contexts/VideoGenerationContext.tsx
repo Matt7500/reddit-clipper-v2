@@ -1,8 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import type { VideoGenerationData, VideoStatus } from '@/types/video';
-import { getCacheItem, setCacheItem, removeCacheItem } from '@/utils/cache';
+import { getCacheItem, setCacheItem } from '@/utils/cache';
 
 interface VideoGenerationContextType {
   videos: VideoGenerationData[];
@@ -12,10 +11,10 @@ interface VideoGenerationContextType {
   createVideo: (data: Pick<VideoGenerationData, 'channel_id' | 'hook_text' | 'script_text'>) => Promise<VideoGenerationData>;
   updateVideoStatus: (id: string, status: VideoStatus, error?: string) => Promise<void>;
   updateVideoAudio: (
-    id: string, 
-    hookAudioUrl: string, 
-    hookAudioDuration: number, 
-    scriptAudioUrl: string, 
+    id: string,
+    hookAudioUrl: string,
+    hookAudioDuration: number,
+    scriptAudioUrl: string,
     scriptAudioDuration: number
   ) => Promise<void>;
   updateVideoUrl: (id: string, videoUrl: string) => Promise<void>;
@@ -51,24 +50,13 @@ export const VideoGenerationProvider = ({ children }: { children: React.ReactNod
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchVideosFromDatabase = async (userId: string) => {
-    const { data, error } = await supabase
-      .from('video_generation')
-      .select('*, channel_profiles(*)')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
-
-    if (error) throw error;
-
-    // Transform the data to include channel information
-    const processedVideos = data.map(video => ({
-      ...video,
-      channel_name: video.channel_profiles.name,
-      channel_nickname: video.channel_profiles.nickname,
-      channel_image_url: video.channel_profiles.image_url,
-    }));
-
-    return processedVideos;
+  const fetchVideosFromLocal = async (userId: string) => {
+    const response = await fetch(`/api/video-generation?userId=${userId}`);
+    if (!response.ok) {
+      throw new Error('Failed to fetch videos');
+    }
+    const data = await response.json();
+    return data;
   };
 
   useEffect(() => {
@@ -85,14 +73,14 @@ export const VideoGenerationProvider = ({ children }: { children: React.ReactNod
       try {
         // First try to load from browser cache
         const cachedVideos = getCacheItem<VideoGenerationData[]>(VIDEOS_CACHE_KEY, user.id);
-        
+
         if (cachedVideos) {
           console.log('Loading videos from browser cache');
           setVideos(cachedVideos);
           setLoading(false);
-          
-          // Update from DB in the background
-          fetchVideosFromDatabase(user.id)
+
+          // Update from API in the background
+          fetchVideosFromLocal(user.id)
             .then(freshVideos => {
               setVideos(freshVideos);
               setCacheItem(VIDEOS_CACHE_KEY, freshVideos, user.id);
@@ -100,12 +88,12 @@ export const VideoGenerationProvider = ({ children }: { children: React.ReactNod
             .catch(err => {
               console.error('Background videos fetch error:', err);
             });
-          
+
           return;
         }
 
-        // If no cache, fetch from database
-        const freshVideos = await fetchVideosFromDatabase(user.id);
+        // If no cache, fetch from API
+        const freshVideos = await fetchVideosFromLocal(user.id);
         setVideos(freshVideos);
         setCacheItem(VIDEOS_CACHE_KEY, freshVideos, user.id);
       } catch (err) {
@@ -128,43 +116,45 @@ export const VideoGenerationProvider = ({ children }: { children: React.ReactNod
     setError(null);
 
     try {
-      const { data: channel } = await supabase
-        .from('channel_profiles')
-        .select('*')
-        .eq('id', data.channel_id)
-        .single();
+      // Fetch channel info from local API
+      const channelsRes = await fetch(`/api/channel-profiles/${user.id}`);
+      if (!channelsRes.ok) throw new Error('Failed to fetch channels');
+      const channelsData = await channelsRes.json();
+      const channels = channelsData.profiles || [];
+      const channel = channels.find((c: any) => c.id === data.channel_id);
 
       if (!channel) {
         throw new Error('Channel not found');
       }
 
-      const { data: video, error } = await supabase
-        .from('video_generation')
-        .insert([{
-          user_id: user.id,
-          channel_id: data.channel_id,
-          hook_text: data.hook_text,
-          script_text: data.script_text,
-          status: 'draft' as VideoStatus,
-        }])
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      const newVideo = {
-        ...video,
+      const newVideoData = {
+        id: crypto.randomUUID(),
+        user_id: user.id,
+        channel_id: data.channel_id,
+        hook_text: data.hook_text,
+        script_text: data.script_text,
+        status: 'draft' as VideoStatus,
         channel_name: channel.name,
         channel_nickname: channel.nickname,
         channel_image_url: channel.image_url,
+        created_at: new Date().toISOString(),
       };
 
-      const updatedVideos = [newVideo, ...videos];
+      const res = await fetch('/api/video-generation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, videoData: newVideoData })
+      });
+
+      if (!res.ok) throw new Error('Failed to create video record');
+      const savedVideo = await res.json();
+
+      const updatedVideos = [savedVideo, ...videos];
       setVideos(updatedVideos);
       setCacheItem(VIDEOS_CACHE_KEY, updatedVideos, user.id);
-      setCurrentVideo(newVideo);
+      setCurrentVideo(savedVideo);
 
-      return newVideo;
+      return savedVideo;
     } catch (err) {
       console.error('Error creating video:', err);
       throw err;
@@ -179,19 +169,22 @@ export const VideoGenerationProvider = ({ children }: { children: React.ReactNod
     }
 
     try {
-      const { error: updateError } = await supabase
-        .from('video_generation')
-        .update({
-          status,
-          error_message: error,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', id)
-        .eq('user_id', user.id);
+      const updateData = {
+        id,
+        status,
+        error_message: error,
+        updated_at: new Date().toISOString(),
+      };
 
-      if (updateError) throw updateError;
+      const res = await fetch('/api/video-generation', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, videoData: updateData })
+      });
 
-      const updatedVideos = videos.map(v => 
+      if (!res.ok) throw new Error('Failed to update video status');
+
+      const updatedVideos = videos.map(v =>
         v.id === id ? { ...v, status, error_message: error } : v
       );
       setVideos(updatedVideos);
@@ -218,22 +211,25 @@ export const VideoGenerationProvider = ({ children }: { children: React.ReactNod
     }
 
     try {
-      const { error: updateError } = await supabase
-        .from('video_generation')
-        .update({
-          hook_audio_url: hookAudioUrl,
-          hook_audio_duration: hookAudioDuration,
-          script_audio_url: scriptAudioUrl,
-          script_audio_duration: scriptAudioDuration,
-          status: 'audio_complete' as VideoStatus,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', id)
-        .eq('user_id', user.id);
+      const updateData = {
+        id,
+        hook_audio_url: hookAudioUrl,
+        hook_audio_duration: hookAudioDuration,
+        script_audio_url: scriptAudioUrl,
+        script_audio_duration: scriptAudioDuration,
+        status: 'audio_complete' as VideoStatus,
+        updated_at: new Date().toISOString(),
+      };
 
-      if (updateError) throw updateError;
+      const res = await fetch('/api/video-generation', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, videoData: updateData })
+      });
 
-      const updatedVideos = videos.map(v => 
+      if (!res.ok) throw new Error('Failed to update video audio');
+
+      const updatedVideos = videos.map(v =>
         v.id === id ? {
           ...v,
           hook_audio_url: hookAudioUrl,
@@ -261,19 +257,22 @@ export const VideoGenerationProvider = ({ children }: { children: React.ReactNod
     }
 
     try {
-      const { error: updateError } = await supabase
-        .from('video_generation')
-        .update({
-          video_url: videoUrl,
-          status: 'video_complete' as VideoStatus,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', id)
-        .eq('user_id', user.id);
+      const updateData = {
+        id,
+        video_url: videoUrl,
+        status: 'video_complete' as VideoStatus,
+        updated_at: new Date().toISOString(),
+      };
 
-      if (updateError) throw updateError;
+      const res = await fetch('/api/video-generation', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, videoData: updateData })
+      });
 
-      const updatedVideos = videos.map(v => 
+      if (!res.ok) throw new Error('Failed to update video URL');
+
+      const updatedVideos = videos.map(v =>
         v.id === id ? { ...v, video_url: videoUrl, status: 'video_complete' } : v
       );
       setVideos(updatedVideos);
@@ -294,33 +293,11 @@ export const VideoGenerationProvider = ({ children }: { children: React.ReactNod
     }
 
     try {
-      const videoToDelete = videos.find(v => v.id === id);
-      if (!videoToDelete) return;
+      const res = await fetch(`/api/video-generation?userId=${user.id}&videoId=${id}`, {
+        method: 'DELETE'
+      });
 
-      // Delete associated files from storage
-      if (videoToDelete.hook_audio_url) {
-        await supabase.storage
-          .from('audio-files')
-          .remove([videoToDelete.hook_audio_url]);
-      }
-      if (videoToDelete.script_audio_url) {
-        await supabase.storage
-          .from('audio-files')
-          .remove([videoToDelete.script_audio_url]);
-      }
-      if (videoToDelete.video_url) {
-        await supabase.storage
-          .from('videos')
-          .remove([videoToDelete.video_url]);
-      }
-
-      const { error } = await supabase
-        .from('video_generation')
-        .delete()
-        .eq('id', id)
-        .eq('user_id', user.id);
-
-      if (error) throw error;
+      if (!res.ok) throw new Error('Failed to delete video');
 
       const updatedVideos = videos.filter(v => v.id !== id);
       setVideos(updatedVideos);
@@ -340,26 +317,13 @@ export const VideoGenerationProvider = ({ children }: { children: React.ReactNod
     const cachedVideo = videos.find(v => v.id === id);
     if (cachedVideo) return cachedVideo;
 
-    // If not found, fetch from database
+    // If not found, fetch all videos (since we don't have a single get endpoint yet) and find it
+    // This is a bit inefficient but works for local JSON
     try {
-      const { data, error } = await supabase
-        .from('video_generation')
-        .select('*, channel_profiles(*)')
-        .eq('id', id)
-        .eq('user_id', user?.id)
-        .single();
-
-      if (error) throw error;
-      if (!data) return null;
-
-      const video = {
-        ...data,
-        channel_name: data.channel_profiles.name,
-        channel_nickname: data.channel_profiles.nickname,
-        channel_image_url: data.channel_profiles.image_url,
-      };
-
-      return video;
+      if (!user) return null;
+      const freshVideos = await fetchVideosFromLocal(user.id);
+      const video = freshVideos.find((v: VideoGenerationData) => v.id === id);
+      return video || null;
     } catch (err) {
       console.error('Error fetching video:', err);
       return null;
@@ -368,12 +332,12 @@ export const VideoGenerationProvider = ({ children }: { children: React.ReactNod
 
   const refreshVideos = async () => {
     if (!user) return;
-    
+
     setLoading(true);
     setError(null);
 
     try {
-      const freshVideos = await fetchVideosFromDatabase(user.id);
+      const freshVideos = await fetchVideosFromLocal(user.id);
       setVideos(freshVideos);
       setCacheItem(VIDEOS_CACHE_KEY, freshVideos, user.id);
     } catch (err) {
@@ -385,8 +349,8 @@ export const VideoGenerationProvider = ({ children }: { children: React.ReactNod
   };
 
   return (
-    <VideoGenerationContext.Provider 
-      value={{ 
+    <VideoGenerationContext.Provider
+      value={{
         videos,
         currentVideo,
         loading,
@@ -404,4 +368,4 @@ export const VideoGenerationProvider = ({ children }: { children: React.ReactNod
       {children}
     </VideoGenerationContext.Provider>
   );
-}; 
+};

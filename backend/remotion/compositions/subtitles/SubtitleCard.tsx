@@ -12,7 +12,7 @@ interface Props {
   stroke_size?: number;
 }
 
-const colorMap = {
+const colorMap: Record<string, string> = {
   white: '#ffffff',
   yellow: '#ffff00',
   red: '#ff0000',
@@ -83,8 +83,17 @@ export const SubtitleCard: React.FC<Props> = ({
     return null;
   }
 
-  // Get the color from our map or default to white
-  const textColor = colorMap[color as keyof typeof colorMap] || colorMap.white;
+  // Get the color - support both named colors and hex codes
+  const getTextColor = (colorValue: string): string => {
+    // If it's already a hex code, use it directly
+    if (colorValue.startsWith('#')) {
+      return colorValue;
+    }
+    // Otherwise look it up in the color map
+    return colorMap[colorValue] || '#ffffff';
+  };
+
+  const textColor = getTextColor(color);
 
   return (
     <div style={{

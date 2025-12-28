@@ -434,11 +434,11 @@ export const EditProfileDialog = ({
                       <div className="flex justify-between items-center">
                         <label className="text-sm text-white">Music Volume</label>
                         <span className="text-xs text-muted-foreground">
-                          {Math.round((editingProfile.background_music_volume || 0.015) * 100)}%
+                          {Math.round((editingProfile.background_music_volume || 0.08) * 100)}%
                         </span>
                       </div>
                       <Slider
-                        value={[(editingProfile.background_music_volume || 0.015) * 100]}
+                        value={[(editingProfile.background_music_volume || 0.08) * 100]}
                         max={100}
                         step={1}
                         onValueChange={(value) => {

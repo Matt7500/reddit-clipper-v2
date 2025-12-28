@@ -72,7 +72,7 @@ export const FloatingHookVideo: React.FC<Props> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
-  
+
   // Create S3 asset paths using the provided bucket info
   const s3Assets = React.useMemo(() => ({
     robotoFont: getS3AssetUrl(bucketName, bucketRegion, 'fonts/Roboto-Bold.ttf'),
@@ -88,7 +88,7 @@ export const FloatingHookVideo: React.FC<Props> = ({
       video6: getS3AssetUrl(bucketName, bucketRegion, 'assets/videos/66.mp4'),
     }
   }), [bucketName, bucketRegion]);
-  
+
   // Load the Roboto font when the component mounts from S3
   React.useEffect(() => {
     const customFontFace = new FontFace('Roboto', `url(${s3Assets.robotoFont})`);
@@ -99,91 +99,131 @@ export const FloatingHookVideo: React.FC<Props> = ({
       console.error('Error loading Roboto font from S3:', error);
     });
   }, []);
-  
+
   // Choose a random video based on the hook text (deterministic)
   const getVideoIndex = () => {
     if (!hookText) return 1;
-    
+
     // Use the first character of the hook text to determine the video
     const charCode = hookText.charCodeAt(0);
     return (charCode % 6) + 1;
   };
-  
+
   const videoIndex = getVideoIndex();
-  
+
   // Get video URL based on the index from S3
   let videoSrc = getVideoUrl(assetUrls, videoIndex, s3Assets);
-  
+
   // Get other asset URLs from S3
   const badgeUrl = getAssetUrl(assetUrls, 'badge', s3Assets, 'verificationBadge');
   const bubbleUrl = getAssetUrl(assetUrls, 'bubble', s3Assets, 'bubble');
   const shareUrl = getAssetUrl(assetUrls, 'share', s3Assets, 'share');
-  
+
   // Timing calculations
-  const initialGrowthFrames = 12; // 12 frames for initial growth
-  const shrinkingDurationFrames = 4; // Exactly 6 frames for shrinking animation (half the time of growth for faster effect)
-  
-  // Calculate slowGrowthFrames based on audio duration minus initial growth
   const audioFrames = Math.ceil(audioDurationInSeconds * fps);
-  
-  // Start shrinking animation 6 frames before audio ends
-  const startShrinkingFrame = audioFrames - shrinkingDurationFrames;
-  
-  // Initial quick scale from 70% to 100% in 12 frames (keep the same)
-  // Then smooth transition to slow growth (keep the same)
-  // Finally shrink to 0 at the end instead of falling
-  const scale = interpolate(
-    frame,
-    [0, initialGrowthFrames, startShrinkingFrame, audioFrames],
-    [0.7, 1, 1.05, 0],
-    {
-      extrapolateRight: 'clamp',
-      easing: (t) => {
-        if (frame <= initialGrowthFrames) {
-          // Fast start and slow down quickly (same as original)
-          return Easing.bezier(0.8, 0, 0.2, 1)(t);
-        } else if (frame >= startShrinkingFrame) {
-          // Exactly opposite of initial growth animation (mirrored control points)
-          return Easing.bezier(0.2, 0, 0.8, 1)(t);
-        }
-        // Linear growth for the middle phase (same as original)
-        return t;
-      }
+
+  const defaultGrowthFrames = 12;
+  const defaultShrinkingDuration = 4;
+
+  let growthEndFrame = defaultGrowthFrames;
+  let startShrinkingFrame = audioFrames - defaultShrinkingDuration;
+
+  // 1. Handle overlap
+  if (startShrinkingFrame <= growthEndFrame) {
+    if (audioFrames > 2) {
+      growthEndFrame = Math.floor(audioFrames / 2);
+      startShrinkingFrame = growthEndFrame + 1;
+    } else {
+      growthEndFrame = 0;
+      startShrinkingFrame = audioFrames;
     }
-  );
+  }
+
+  // 2. Ensure startShrinkingFrame < audioFrames
+  if (startShrinkingFrame >= audioFrames) {
+    startShrinkingFrame = Math.max(0, audioFrames - 1);
+  }
+
+  // 3. Ensure growthEndFrame < startShrinkingFrame
+  if (growthEndFrame >= startShrinkingFrame) {
+    growthEndFrame = Math.max(0, startShrinkingFrame - 1);
+  }
+
+  // 4. Ensure growthEndFrame >= 1 if possible
+  if (growthEndFrame === 0 && startShrinkingFrame > 1) {
+    growthEndFrame = 1;
+  }
+
+  // Construct input range
+  const scaleInputRange = [0, growthEndFrame, startShrinkingFrame, audioFrames];
+  const uniqueScaleInputRange = [...new Set(scaleInputRange)].sort((a, b) => a - b);
+
+  let scale;
+  if (uniqueScaleInputRange.length < 3) {
+    scale = 1;
+  } else {
+    // Adjust output range based on number of points
+    // [0.7, 1, 1.05, 0]
+    let outputRange = [0.7, 1, 1.05, 0];
+    if (uniqueScaleInputRange.length === 3) {
+      // If we lost one point (e.g. startShrinkingFrame == audioFrames), adjust
+      outputRange = [0.7, 1, 0];
+    }
+
+    scale = interpolate(
+      frame,
+      uniqueScaleInputRange,
+      outputRange,
+      {
+        extrapolateRight: 'clamp',
+        easing: (t) => {
+          if (frame <= growthEndFrame) {
+            return Easing.bezier(0.8, 0, 0.2, 1)(t);
+          } else if (frame >= startShrinkingFrame) {
+            return Easing.bezier(0.2, 0, 0.8, 1)(t);
+          }
+          return t;
+        }
+      }
+    );
+  }
 
   // Create floating animation (gentle oscillation on Y axis)
   // This will create a smooth up-and-down floating movement during the growth phase
   const floatAmplitude = 15; // Maximum pixels to move up/down
   const floatCyclesPerSecond = 1; // How many full oscillations per second
 
-  const floatOffset = frame >= initialGrowthFrames && frame < startShrinkingFrame
+  const floatOffset = frame >= growthEndFrame && frame < startShrinkingFrame
     ? floatAmplitude * Math.sin(
-        (frame - initialGrowthFrames) * 
-        ((2 * Math.PI * floatCyclesPerSecond) / fps)
-      )
+      (frame - growthEndFrame) *
+      ((2 * Math.PI * floatCyclesPerSecond) / fps)
+    )
     : 0;
 
   // Dynamic rotation that oscillates with vertical movement
   const rotationAmplitude = 0.75; // Maximum degrees to rotate
-  const rotation = frame >= initialGrowthFrames && frame < startShrinkingFrame
+  const rotation = frame >= growthEndFrame && frame < startShrinkingFrame
     ? rotationAmplitude * Math.sin(
-        (frame - initialGrowthFrames) * 
-        ((2 * Math.PI * floatCyclesPerSecond) / fps)
-      )
+      (frame - growthEndFrame) *
+      ((2 * Math.PI * floatCyclesPerSecond) / fps)
+    )
     : 0;
 
   // Dynamic blur only at the end when shrinking
-  const blurAmount = frame >= startShrinkingFrame 
+  // Ensure strict monotonicity
+  const blurInputRange = [startShrinkingFrame, audioFrames];
+  const uniqueBlurInputRange = [...new Set(blurInputRange)].sort((a, b) => a - b);
+
+  const blurAmount = (frame >= startShrinkingFrame && uniqueBlurInputRange.length >= 2)
     ? interpolate(
-        frame,
-        [startShrinkingFrame, audioFrames],
-        [0, 3],
-        {
-          extrapolateRight: 'clamp',
-          easing: Easing.bezier(0.2, 0, 0.8, 1)
-        }
-      ) 
+      frame,
+      uniqueBlurInputRange,
+      [0, 3],
+      {
+        extrapolateRight: 'clamp',
+        easing: Easing.bezier(0.2, 0, 0.8, 1)
+      }
+    )
     : 0;
 
   const containerStyle: React.CSSProperties = {
@@ -375,12 +415,12 @@ export const FloatingHookVideo: React.FC<Props> = ({
         <h2 style={postTitleStyle}>
           {hookText}
         </h2>
-        <div style={{display: 'flex', justifyContent: 'space-between', marginTop: 'auto', paddingTop: '10px'}}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 'auto', paddingTop: '10px' }}>
           <div style={heartContainerStyle}>
             <div style={iconContainerStyle}>
               <div style={iconGroupStyle}>
-                <svg 
-                  viewBox="0 0 24 24" 
+                <svg
+                  viewBox="0 0 24 24"
                   style={heartIconStyle}
                 >
                   <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
@@ -404,4 +444,4 @@ export const FloatingHookVideo: React.FC<Props> = ({
       {audioUrl && <Audio src={audioUrl} />}
     </div>
   );
-}; 
+};

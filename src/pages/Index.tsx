@@ -38,8 +38,7 @@ const Index = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { channels, isLoadingChannels, fetchChannels: refreshChannels } = useChannels();
-  const { createProfile } = useChannelProfiles();
+  const { profiles: channels, loading: isLoadingChannels, refreshProfiles: refreshChannels, createProfile } = useChannelProfiles();
   const { settings } = useUserSettings();
   const {
     isGenerating: isVideoGenerating,

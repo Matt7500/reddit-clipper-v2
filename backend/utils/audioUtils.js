@@ -15,34 +15,48 @@ const execAsync = promisify(exec);
  * @returns {Promise<ArrayBuffer>} - ArrayBuffer containing the audio data
  */
 export async function generateAudio(text, apiKey, voiceId, modelId) {
-  try {
-    console.log(`Generating audio for text: "${text.substring(0, 30)}..." with voice ID: ${voiceId}`);
-    console.log(`Model ID: ${modelId}`);
+  const MAX_RETRIES = 3;
+  const BASE_DELAY = 2000; // 2 seconds
 
-    const client = new ElevenLabsClient({ apiKey });
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      console.log(`Generating audio (attempt ${attempt}/${MAX_RETRIES}) for text: "${text.substring(0, 30)}..." with voice ID: ${voiceId}`);
+      console.log(`Model ID: ${modelId}`);
 
-    const audioStream = await client.textToSpeech.convert(voiceId, {
-      output_format: "mp3_44100_192",
-      text: text,
-      model_id: modelId,
-      voice_settings: {
-        stability: 0.6,
-        similarity_boost: 0.75
+      const client = new ElevenLabsClient({ apiKey });
+
+      const audioStream = await client.textToSpeech.convert(voiceId, {
+        output_format: "mp3_44100_192",
+        text: text,
+        model_id: modelId,
+        voice_settings: {
+          stability: 0.6,
+          similarity_boost: 0.75
+        }
+      });
+
+      // Convert stream to buffer
+      const chunks = [];
+      for await (const chunk of audioStream) {
+        chunks.push(Buffer.from(chunk));
       }
-    });
 
-    // Convert stream to buffer
-    const chunks = [];
-    for await (const chunk of audioStream) {
-      chunks.push(Buffer.from(chunk));
+      const audioBuffer = Buffer.concat(chunks);
+      console.log('Audio generated successfully');
+      return audioBuffer;
+    } catch (error) {
+      console.error(`Error generating audio (attempt ${attempt}/${MAX_RETRIES}):`, error);
+
+      // If it's the last attempt, throw the error
+      if (attempt === MAX_RETRIES) {
+        throw error;
+      }
+
+      // Calculate delay with exponential backoff
+      const delay = BASE_DELAY * Math.pow(2, attempt - 1);
+      console.log(`Waiting ${delay}ms before retry...`);
+      await new Promise(resolve => setTimeout(resolve, delay));
     }
-
-    const audioBuffer = Buffer.concat(chunks);
-    console.log('Audio generated successfully');
-    return audioBuffer;
-  } catch (error) {
-    console.error('Error generating audio:', error);
-    throw error;
   }
 }
 

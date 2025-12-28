@@ -17,6 +17,9 @@ export interface ChannelProfile {
   subtitle_size?: number;
   stroke_size?: number;
 
+  platform?: string;
+  language?: string;
+
   created_at: string;
   updated_at: string;
 }
