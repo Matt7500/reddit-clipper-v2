@@ -18,6 +18,7 @@ import {
   applyAudioSpeed,
   cleanupFiles,
   getAudioDuration,
+  getAudioDurationInSeconds,
   getAudioSampleRate
 } from './utils/audioUtils.js';
 import fetch from 'node-fetch';
@@ -1332,6 +1333,52 @@ app.post('/generate-video', async (req, res) => {
     }
     // ------------------------
 
+    // --- ENFORCE MAX DURATION (179 seconds) ---
+    const MAX_VIDEO_DURATION = 179;
+    const hookDuration = await getAudioDurationInSeconds(hookAudioPath);
+    const scriptDuration = await getAudioDurationInSeconds(scriptAudioPath);
+    const totalDuration = hookDuration + scriptDuration;
+
+    if (totalDuration > 180) {
+      console.log(`Total duration ${totalDuration.toFixed(2)}s exceeds 3 minutes. Re-processing to fit ${MAX_VIDEO_DURATION}s...`);
+
+      // Calculate the required speed multiplier
+      const requiredSpeed = totalDuration / MAX_VIDEO_DURATION;
+      console.log(`Required speed multiplier: ${requiredSpeed.toFixed(3)}x (was ${finalAudioSpeed}x)`);
+
+      // Re-process hook audio with new speed (use temp file since FFmpeg can't edit in-place)
+      const hookTempPath = hookAudioPath + '.temp.mp3';
+      await applyAudioSpeed(hookAudioPath, hookTempPath, requiredSpeed);
+      fs.unlinkSync(hookAudioPath);
+      fs.renameSync(hookTempPath, hookAudioPath);
+
+      // Re-process script audio with new speed
+      const scriptTempPath = scriptAudioPath + '.temp.mp3';
+      await applyAudioSpeed(scriptAudioPath, scriptTempPath, requiredSpeed);
+      fs.unlinkSync(scriptAudioPath);
+      fs.renameSync(scriptTempPath, scriptAudioPath);
+
+      // Adjust word timings for the additional speed
+      // When audio is sped up by requiredSpeed, frames need to be divided by that factor
+      if (scriptWordTimings && scriptWordTimings.length > 0) {
+        console.log(`Adjusting word timings: dividing frames by ${requiredSpeed.toFixed(3)}`);
+        scriptWordTimings = scriptWordTimings.map(w => ({
+          ...w,
+          startFrame: Math.round(w.startFrame / requiredSpeed),
+          endFrame: Math.round(w.endFrame / requiredSpeed)
+        }));
+        // Re-sanitize after adjustment
+        scriptWordTimings = sanitizeWordTimings(scriptWordTimings);
+      }
+
+      const newHookDuration = await getAudioDurationInSeconds(hookAudioPath);
+      const newScriptDuration = await getAudioDurationInSeconds(scriptAudioPath);
+      console.log(`New durations: hook=${newHookDuration.toFixed(2)}s, script=${newScriptDuration.toFixed(2)}s, total=${(newHookDuration + newScriptDuration).toFixed(2)}s`);
+    } else {
+      console.log(`Total duration ${totalDuration.toFixed(2)}s is within limit. No re-processing needed.`);
+    }
+    // ------------------------------------------
+
     res.write(JSON.stringify({ type: 'status_update', status: 'audio_complete' }) + '\n\n');
 
     const result = await renderHookVideo(
@@ -1492,6 +1539,58 @@ app.post('/api/generate-video', async (req, res) => {
       // Fallback
       await processAudio(scriptAudioPath, scriptAudioPath, finalAudioSpeed, finalPitchUp, false, finalAudioSpeed);
     }
+
+    // --- SANITIZE TIMINGS ---
+    if (scriptWordTimings && scriptWordTimings.length > 0) {
+      scriptWordTimings = sanitizeWordTimings(scriptWordTimings);
+    }
+    // ------------------------
+
+    // --- ENFORCE MAX DURATION (179 seconds) ---
+    const MAX_VIDEO_DURATION = 179;
+    const hookDuration = await getAudioDurationInSeconds(hookAudioPath);
+    const scriptDuration = await getAudioDurationInSeconds(scriptAudioPath);
+    const totalDuration = hookDuration + scriptDuration;
+
+    if (totalDuration > 180) {
+      console.log(`Total duration ${totalDuration.toFixed(2)}s exceeds 3 minutes. Re-processing to fit ${MAX_VIDEO_DURATION}s...`);
+
+      // Calculate the required speed multiplier
+      const requiredSpeed = totalDuration / MAX_VIDEO_DURATION;
+      console.log(`Required speed multiplier: ${requiredSpeed.toFixed(3)}x (was ${finalAudioSpeed}x)`);
+
+      // Re-process hook audio with new speed (use temp file since FFmpeg can't edit in-place)
+      const hookTempPath = hookAudioPath + '.temp.mp3';
+      await applyAudioSpeed(hookAudioPath, hookTempPath, requiredSpeed);
+      fs.unlinkSync(hookAudioPath);
+      fs.renameSync(hookTempPath, hookAudioPath);
+
+      // Re-process script audio with new speed
+      const scriptTempPath = scriptAudioPath + '.temp.mp3';
+      await applyAudioSpeed(scriptAudioPath, scriptTempPath, requiredSpeed);
+      fs.unlinkSync(scriptAudioPath);
+      fs.renameSync(scriptTempPath, scriptAudioPath);
+
+      // Adjust word timings for the additional speed
+      // When audio is sped up by requiredSpeed, frames need to be divided by that factor
+      if (scriptWordTimings && scriptWordTimings.length > 0) {
+        console.log(`Adjusting word timings: dividing frames by ${requiredSpeed.toFixed(3)}`);
+        scriptWordTimings = scriptWordTimings.map(w => ({
+          ...w,
+          startFrame: Math.round(w.startFrame / requiredSpeed),
+          endFrame: Math.round(w.endFrame / requiredSpeed)
+        }));
+        // Re-sanitize after adjustment
+        scriptWordTimings = sanitizeWordTimings(scriptWordTimings);
+      }
+
+      const newHookDuration = await getAudioDurationInSeconds(hookAudioPath);
+      const newScriptDuration = await getAudioDurationInSeconds(scriptAudioPath);
+      console.log(`New durations: hook=${newHookDuration.toFixed(2)}s, script=${newScriptDuration.toFixed(2)}s, total=${(newHookDuration + newScriptDuration).toFixed(2)}s`);
+    } else {
+      console.log(`Total duration ${totalDuration.toFixed(2)}s is within limit. No re-processing needed.`);
+    }
+    // ------------------------------------------
 
     res.write(JSON.stringify({ type: 'status_update', status: 'audio_complete' }) + '\n\n');
 

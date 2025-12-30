@@ -84,6 +84,16 @@ export async function getAudioDuration(filePath) {
 }
 
 /**
+ * Gets audio duration in seconds as a raw number
+ * @param {string} filePath - Path to the audio file
+ * @returns {Promise<number>} - Duration in seconds
+ */
+export async function getAudioDurationInSeconds(filePath) {
+  const { stdout } = await execAsync(`ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${filePath}"`);
+  return parseFloat(stdout);
+}
+
+/**
  * Gets audio sample rate using ffmpeg
  * @param {string} filePath - Path to the audio file
  * @returns {Promise<number>} - Sample rate in Hz
